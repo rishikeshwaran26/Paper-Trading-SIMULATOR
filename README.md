@@ -18,6 +18,14 @@ betting on a rise and betting on a fall are different skills. Known
 simplifications: no borrow fee or margin interest is modeled, and intraday
 shorts are not force-squared-off at end of day.
 
+**Report → Market-Cap Classification:** the report combines the current NSE and
+BSE active-equity security lists, deduplicates companies by ISIN, and shows the
+latest normalized AMFI Large/Mid/Small Cap counts. Any exchange-listed equity
+absent from the latest AMFI period, including a newly listed IPO, is shown
+separately as **New / pending classification**. The last successful report is
+saved locally for offline viewing, with source links and the classification
+period displayed in the UI.
+
 **About "real-time":** there is no free official real-time API for NSE.
 `nsepython` gives real-time quotes when NSE doesn't block your IP (home
 connections in India usually work); Yahoo Finance is the always-working

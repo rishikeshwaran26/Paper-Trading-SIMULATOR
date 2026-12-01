@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { ErrorBanner, Loading } from "../components/Status.jsx";
 import { useState } from "react";
 import AssetUniverse from "../components/AssetUniverse.jsx";
+import MarketCapClassification from "../components/MarketCapClassification.jsx";
 
 function formatDate(value) {
   if (!value) return "No data";
@@ -92,6 +93,9 @@ export default function ReportPage() {
       <div className="report-sections" style={{marginTop: 14}}>
         <ReportSection title="Asset Universe" description="Exchange listings, fund codes, derivatives and sectors">
           <AssetUniverse />
+        </ReportSection>
+        <ReportSection title="Market-Cap Classification" description="Current equity universe and official AMFI cap buckets">
+          <MarketCapClassification />
         </ReportSection>
       </div>
     </div>

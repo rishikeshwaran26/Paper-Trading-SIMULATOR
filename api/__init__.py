@@ -164,6 +164,9 @@ def create_app(
                     "GET    /band-study/runs/<id>",
                     "POST   /patterns",
                     "GET    /patterns",
+                    "GET    /report/coverage",
+                    "GET    /report/asset-universe",
+                    "GET    /report/market-cap",
                 ],
             }
         )

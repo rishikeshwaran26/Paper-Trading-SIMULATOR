@@ -1109,6 +1109,28 @@ def report_asset_universe():
     return response
 
 
+@bp.route("/report/market-cap", methods=["GET", "POST"])
+@require_auth
+def report_market_cap():
+    """Return current listed-equity counts and the latest AMFI cap buckets."""
+    from engine.market_cap_report import build_report, read_snapshot, save_snapshot
+    root = current_app.config.get("DATA_ROOT", "data")
+    if request.method == "GET":
+        response = jsonify(read_snapshot(root))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    try:
+        report = build_report(root)
+        save_snapshot(root, report)
+        return jsonify(report)
+    except Exception as exc:
+        # A failed refresh must leave the last good snapshot available offline.
+        stale = read_snapshot(root)
+        stale["failed"] = True
+        stale["error"] = str(exc)
+        return jsonify(stale), 503
+
+
 @bp.get("/gap-study")
 @require_auth
 def gap_study():

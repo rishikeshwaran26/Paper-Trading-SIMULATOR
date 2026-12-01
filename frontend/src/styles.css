@@ -268,6 +268,16 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .tag.cap-large { background: #1a3a5c22; color: #3b82f6; margin-left: 6px; font-weight: 600; }
 .tag.cap-mid   { background: #3a1a5c22; color: #a855f7; margin-left: 6px; font-weight: 600; }
 .tag.cap-small { background: #1a3a1a22; color: #22c55e; margin-left: 6px; font-weight: 600; }
+
+.report-cap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 14px 0; }
+.report-cap-card { display: flex; flex-direction: column; gap: 5px; border-top: 3px solid var(--border); }
+.report-cap-card span { color: var(--muted); font-size: .82rem; }
+.report-cap-card strong { font-size: 1.55rem; }
+.report-cap-card.cap-large { border-top-color: #3b82f6; }
+.report-cap-card.cap-mid { border-top-color: #a855f7; }
+.report-cap-card.cap-small { border-top-color: #22c55e; }
+.report-cap-card.cap-pending { border-top-color: #f59e0b; }
+.report-source-links { flex-wrap: wrap; gap: 12px; }
 .tag.age-tag   { background: #1a2a3a14; color: #475569; margin-left: 6px; font-weight: 600; font-size: 11px; }
 /* 52-week position: the one place a touch's context earns colour, so it reads
    at a glance next to the neutral cap badge. */

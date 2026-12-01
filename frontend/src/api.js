@@ -68,6 +68,8 @@ export const api = {
   reportCoverage: () => request("/report/coverage"),
   assetUniverse: () => request("/report/asset-universe"),
   refreshAssetUniverse: (force = false) => request("/report/asset-universe" + (force ? "?force=1" : ""), {method: "POST"}),
+  marketCapReport: () => request("/report/market-cap"),
+  refreshMarketCapReport: () => request("/report/market-cap", {method: "POST"}),
   shortStudy: (start = false) => request("/gap-study/short-replay", {method:start ? "POST" : "GET"}),
   shortStudyEvents: params => request("/gap-study/short-replay/events?" + new URLSearchParams(params)),
   shortStudyExport: () => request("/gap-study/short-replay/events.csv"),
