@@ -24,7 +24,8 @@ latest normalized AMFI Large/Mid/Small Cap counts. Any exchange-listed equity
 absent from the latest AMFI period, including a newly listed IPO, is shown
 separately as **New / pending classification**. The last successful report is
 saved locally for offline viewing, with source links and the classification
-period displayed in the UI.
+period displayed in the UI. Exchange coverage also shows NSE-listed, BSE-listed,
+dual-listed, NSE-only, and BSE-only unique-company counts.
 
 **About "real-time":** there is no free official real-time API for NSE.
 `nsepython` gives real-time quotes when NSE doesn't block your IP (home

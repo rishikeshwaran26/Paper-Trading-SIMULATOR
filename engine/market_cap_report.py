@@ -157,6 +157,13 @@ def build_report(root: str, *, fetch=download) -> dict[str, Any]:
         if not current.get("isin") and record.get("isin"):
             current["isin"] = record["isin"]
 
+    def security_key(record: dict[str, str]) -> str:
+        return record["isin"] or f"{record['exchange']}:{record['symbol']}"
+
+    nse_keys = {security_key(record) for record in nse}
+    bse_keys = {security_key(record) for record in bse}
+    both_keys = nse_keys & bse_keys
+
     amfi, period = _latest_amfi(root_path / "amfi_historical.csv")
     counts = Counter({"large": 0, "mid": 0, "small": 0, "pending": 0})
     classified: list[dict[str, Any]] = []
@@ -182,8 +189,13 @@ def build_report(root: str, *, fetch=download) -> dict[str, Any]:
             {"label": "Mid-cap stocks", "count": counts["mid"]},
             {"label": "Small-cap stocks", "count": counts["small"]},
             {"label": "New / pending AMFI classification", "count": counts["pending"]},
-            {"label": "NSE equity securities", "count": len(nse)},
-            {"label": "BSE active equity securities", "count": len(bse)},
+            {"label": "Listed on NSE", "count": len(nse_keys)},
+            {"label": "Listed on BSE", "count": len(bse_keys)},
+            {"label": "Listed on both NSE and BSE", "count": len(both_keys)},
+            {"label": "NSE-only equity companies", "count": len(nse_keys - bse_keys)},
+            {"label": "BSE-only equity companies", "count": len(bse_keys - nse_keys)},
+            {"label": "NSE equity security rows", "count": len(nse)},
+            {"label": "BSE active equity security rows", "count": len(bse)},
             {"label": "NSE SME equity securities", "count": len(sme)},
         ],
         "note": "NSE and BSE active equity lists are deduplicated by ISIN. Cap buckets use the latest normalized AMFI period; newer IPOs remain pending.",

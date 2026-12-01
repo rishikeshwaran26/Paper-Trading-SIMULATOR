@@ -46,6 +46,14 @@ export default function MarketCapClassification() {
         <article className="card report-cap-card cap-small"><span>Small cap</span><strong>{number(metric("Small-cap stocks"))}</strong></article>
         <article className="card report-cap-card cap-pending"><span>New / pending classification</span><strong>{number(metric("New / pending AMFI classification"))}</strong></article>
       </div>
+      <h3 className="report-subheading">Exchange coverage</h3>
+      <div className="report-cap-grid" aria-label="Exchange coverage counts">
+        <article className="card report-cap-card cap-total"><span>Listed on NSE</span><strong>{number(metric("Listed on NSE"))}</strong></article>
+        <article className="card report-cap-card cap-total"><span>Listed on BSE</span><strong>{number(metric("Listed on BSE"))}</strong></article>
+        <article className="card report-cap-card cap-mid"><span>Listed on both</span><strong>{number(metric("Listed on both NSE and BSE"))}</strong></article>
+        <article className="card report-cap-card cap-small"><span>NSE only</span><strong>{number(metric("NSE-only equity companies"))}</strong></article>
+        <article className="card report-cap-card cap-pending"><span>BSE only</span><strong>{number(metric("BSE-only equity companies"))}</strong></article>
+      </div>
       <details className="report-source-details">
         <summary>Classification details</summary>
         <dl className="kv report-kv">

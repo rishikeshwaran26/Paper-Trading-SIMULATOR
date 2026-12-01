@@ -41,6 +41,11 @@ def test_build_report_counts_official_and_pending(tmp_path):
     assert values["Large-cap stocks"] == 1
     assert values["Mid-cap stocks"] == 1
     assert values["New / pending AMFI classification"] == 1
+    assert values["Listed on NSE"] == 2
+    assert values["Listed on BSE"] == 2
+    assert values["Listed on both NSE and BSE"] == 1
+    assert values["NSE-only equity companies"] == 1
+    assert values["BSE-only equity companies"] == 1
     assert values["NSE SME equity securities"] == 1
     assert result["classificationPeriod"] == {"start": "2026-01-01", "end": "2026-06-30"}
 
