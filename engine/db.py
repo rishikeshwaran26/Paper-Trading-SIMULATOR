@@ -354,6 +354,7 @@ _MISSING_SYMBOLS_COLUMNS = [
 # made before this was configurable tracked exactly one (day 2), so 1 is the
 # honest default for them — not the current default of 5.
 _BAND_STUDY_RUN_ADDED_COLUMNS = [
+    ("coverage", "TEXT"),  # NULL for legacy runs with no date-level evidence
     ("source", "TEXT NOT NULL DEFAULT 'yahoo'"),
     ("follow_days", "INTEGER NOT NULL DEFAULT 1"),
     # per_day: JSON list of the cohort's up/down breakdown at each day-offset,
@@ -426,6 +427,7 @@ def init_db(db_path: str) -> None:
                 "INSERT INTO meta (key, value) VALUES ('schema_version', ?)",
                 (str(SCHEMA_VERSION),),
             )
+        _migrate_added_columns(conn, "portfolios", [("revision", "INTEGER NOT NULL DEFAULT 0")])
         _migrate_legacy_watchlist(conn)
         _migrate_added_columns(conn, "backtest_movers", _BACKTEST_MOVER_ADDED_COLUMNS)
         _migrate_added_columns(conn, "backtest_runs", _MISSING_SYMBOLS_COLUMNS)

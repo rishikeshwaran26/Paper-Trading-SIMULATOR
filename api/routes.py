@@ -705,23 +705,17 @@ def get_band_study_run(run_id: int):
 @bp.get("/band-study/runs/<int:run_id>/caps")
 @require_auth
 def band_study_run_caps(run_id: int):
-    """Return {symbol: cap_bucket} for every symbol touched in this run.
+    """Return {"SYMBOL|DATE": cap_bucket} for every touch in this run.
 
-    Fetched from Yahoo Finance (touched symbols only, never the whole exchange)
-    and cached for 7 days.  Served as a separate endpoint so the main run
-    detail loads instantly and cap badges appear a moment later.
+    Recomputed from the historical AMFI dataset (data/amfi_historical.csv) so
+    each touch's classification reflects the actual trading date — not today's
+    market cap.  The key format matches the week52 dict so the frontend can
+    distinguish touches on the same symbol across AMFI periods.
     """
-    from engine.market_cap import cap_buckets_for
-
     detail = _band_study_repo().get_run(run_id)
     if detail is None:
         raise ApiError(404, "NotFound", f"no band study run with id {run_id}")
-    touches = detail.get("touches") or []
-    syms = list({t["symbol"] for t in touches})
-    data_root = current_app.config.get("DATA_ROOT", "data")
-    cache_file = os.path.join(data_root, "market_cap_cache.json")
-    caps = cap_buckets_for(syms, cache_file)
-    return jsonify({"caps": caps})
+    return jsonify({"caps": detail["caps"], "amfi_warning": detail["run"]["amfi_warning"]})
 
 
 @bp.get("/band-study/runs/<int:run_id>/week52")
@@ -767,6 +761,27 @@ def band_study_run_listing_dates(run_id: int):
     cache_path = universe_cache_path(data_root)
     listing_dates = listing_dates_for(syms, cache_path)
     return jsonify({"listing_dates": listing_dates})
+
+
+@bp.get("/band-study/runs/<int:run_id>/ranks")
+@require_auth
+def band_study_run_ranks(run_id: int):
+    """Rank per event, plus the legacy symbol map where all its dates agree."""
+    detail = _band_study_repo().get_run(run_id)
+    if detail is None:
+        raise ApiError(404, "NotFound", f"no band study run with id {run_id}")
+    by_touch = {}
+    by_symbol = {}
+    for touch in detail["touches"]:
+        symbol, rank = touch["symbol"], touch["amfi_rank"]
+        by_touch[f"{symbol}|{touch['date']}"] = rank
+        if symbol in by_symbol and by_symbol[symbol] != rank:
+            by_symbol[symbol] = None
+        else:
+            by_symbol[symbol] = rank
+    return jsonify({
+        "ranks": by_symbol, "ranks_by_touch": by_touch, "amfi_warning": detail["run"]["amfi_warning"],
+    })
 
 
 # --- trading-day calendar (the nav's month grid) -----------------------------
@@ -943,14 +958,31 @@ def price_history(symbol: str):
     # arbitrary user input.
     if period not in {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "ytd", "max"}:
         raise ApiError(400, "BadRequest", "unsupported period")
-    if interval not in {"5m", "15m", "30m", "1h", "1d", "1wk", "1mo"}:
+    if interval not in {"1m", "5m", "15m", "30m", "1h", "1d", "1wk", "1mo"}:
         raise ApiError(400, "BadRequest", "unsupported interval")
+
+    session_date = None
+    if interval == "1m" and period != "1d":
+        raise ApiError(400, "BadRequest", "Select one session for one-minute candles")
+    if "date" in request.args:
+        try:
+            session_date = date.fromisoformat(request.args["date"])
+        except ValueError:
+            raise ApiError(400, "BadRequest", "Use YYYY-MM-DD for the chart date")
+        if interval != "1m" or session_date.year == 9999:
+            raise ApiError(400, "BadRequest", "Use a valid session date with one-minute candles")
 
     source = current_app.config.get("PRICE_SOURCE")
     get_history = getattr(source, "get_history", None)
     if not get_history:
         raise ApiError(503, "NoHistorySource", "the configured price source cannot serve history")
-    rows = get_history(symbol, period, interval)
+    rows = (get_history(symbol, period, interval, session_date=session_date)
+            if session_date else get_history(symbol, period, interval))
+    if interval == "1m" and not rows:
+        session = session_date.isoformat() if session_date else "the latest session"
+        raise ApiError(404, "MinuteHistoryUnavailable",
+                       f"No one-minute candles available for {symbol.upper()} on {session}. "
+                       "Historical intraday coverage is limited.")
     if not rows:
         raise ApiError(
             502,
@@ -1057,3 +1089,114 @@ def list_patterns():
     """List all saved patterns, newest first."""
     return jsonify({"patterns": _pattern_repo().list_all()})
 
+
+@bp.get("/report/coverage")
+@require_auth
+def report_coverage():
+    from engine.report import coverage
+    return jsonify(coverage(current_app.config.get("DATA_ROOT", "data")))
+
+
+@bp.route("/report/asset-universe", methods=["GET", "POST"])
+@require_auth
+def report_asset_universe():
+    from engine.asset_universe import refresh, snapshot
+    root = current_app.config.get("DATA_ROOT", "data")
+    if request.method == "POST":
+        return jsonify(refresh(root, force=request.args.get("force") == "1"))
+    response = jsonify(snapshot(root))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.get("/gap-study")
+@require_auth
+def gap_study():
+    from datetime import date
+    from requests import RequestException
+    from engine.gap_study import scan
+    root = current_app.config.get("DATA_ROOT", "data")
+    try:
+        start, end = [date.fromisoformat(request.args.get(k, "")) for k in ("start","end")]
+        if not 0 <= (end-start).days <= 366:
+            raise ValueError("Choose an ordered range of up to one year")
+        return jsonify(scan(root, bhavcopy_cache_dir(root), start.isoformat(), end.isoformat()))
+    except ValueError as exc:
+        raise ApiError(400, "InvalidStudy", str(exc))
+    except RequestException as exc:
+        raise ApiError(503, "ArchiveUnavailable", str(exc))
+
+
+@bp.get("/gap-study/<symbol>/<day>")
+@require_auth
+def gap_session(symbol, day):
+    from datetime import date
+    from requests import RequestException
+    from engine.bhavcopy import _read_day, BhavcopyUnavailable
+    from engine.gap_study import candles, analyze
+    root = current_app.config.get("DATA_ROOT", "data")
+    try:
+        session = date.fromisoformat(day)
+        rows = _read_day(bhavcopy_cache_dir(root), session)
+        official = next((r for r in rows if r["SYMBOL"] == symbol), None)
+        if not official:
+            raise ValueError("Symbol missing from the official session")
+        return jsonify(analyze(candles(root, symbol, session.isoformat()), official))
+    except ValueError as exc:
+        raise ApiError(400, "InvalidSession", str(exc))
+    except (RequestException, BhavcopyUnavailable) as exc:
+        raise ApiError(503, "ArchiveUnavailable", str(exc))
+
+@bp.route("/gap-study/evaluation", methods=["GET", "POST"])
+@require_auth
+def full_gap_evaluation():
+    from engine.gap_evaluation import start, status
+    root = current_app.config.get("DATA_ROOT", "data")
+    return jsonify((start if request.method == "POST" else status)(root))
+
+
+@bp.get("/gap-study/evaluation/events.csv")
+@require_auth
+def gap_evaluation_export():
+    from flask import send_file
+    from engine.gap_evaluation import folder
+    path = folder(current_app.config.get("DATA_ROOT", "data"))/"events.csv"
+    if not path.is_file():
+        raise ApiError(404, "ReportPending", "Event export is available after evaluation")
+    return send_file(path.resolve(), mimetype="text/csv", as_attachment=True, download_name="gap-study-events.csv")
+
+
+@bp.route("/gap-study/short-replay", methods=["GET", "POST"])
+@require_auth
+def gap_short_replay():
+    from engine.gap_short_run import start, status
+    root = current_app.config.get("DATA_ROOT", "data")
+    return jsonify((start if request.method == "POST" else status)(root))
+
+
+@bp.get("/gap-study/short-replay/events")
+@require_auth
+def gap_short_events():
+    from engine.gap_short_run import events
+    root = current_app.config.get("DATA_ROOT", "data")
+    try:
+        offset = int(request.args.get("offset", 0))
+        limit = int(request.args.get("limit", 50))
+        if offset < 0 or not 1 <= limit <= 200:
+            raise ValueError("Use a nonnegative offset and a limit between 1 and 200.")
+        result = events(root, period=request.args.get("period", "2026"), group=request.args.get("group", "signal"),
+                        offset=offset, limit=limit, symbol=request.args.get("symbol", ""), outcome=request.args.get("outcome", ""))
+        return jsonify(result)
+    except ValueError as exc:
+        raise ApiError(400, "InvalidFilter", str(exc))
+
+
+@bp.get("/gap-study/short-replay/events.csv")
+@require_auth
+def short_replay_export():
+    from flask import send_file
+    from engine.gap_short_run import folder
+    path = folder(current_app.config.get("DATA_ROOT", "data"))/"events.csv"
+    if not path.is_file():
+        raise ApiError(404, "ReportPending", "Event export is available after replay")
+    return send_file(path.resolve(), mimetype="text/csv", as_attachment=True, download_name="short-replay.csv")

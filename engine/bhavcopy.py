@@ -33,8 +33,11 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import os
-from datetime import date, timedelta
+import tempfile
+from pathlib import Path
+from datetime import date, datetime, timedelta
 
 NSE_BHAVCOPY_URL = "https://nsearchives.nseindia.com/products/content/sec_bhavdata_full_{ddmmyyyy}.csv"
 
@@ -51,85 +54,121 @@ def _cache_path(cache_dir: str, d: date) -> str:
     return os.path.join(cache_dir, f"{d.isoformat()}.csv")
 
 
-def _parse_bhavcopy_csv(text: str, requested_date: date) -> list[dict] | None:
-    """Parse one day's raw bhavcopy CSV into EQ-series rows.
+class BhavcopyUnavailable(Exception):
+    """A required date is unresolved and must interrupt a trading-day window."""
 
-    Returns None if this wasn't actually a trading day for `requested_date`.
-    NSE's server does NOT 404 for a holiday/weekend — it silently serves the
-    PREVIOUS trading day's file instead, with that earlier date inside the
-    DATE1 column. Without checking DATE1 against what we asked for, a holiday
-    would silently duplicate the prior day's numbers under the wrong date —
-    exactly the kind of quiet corruption this whole project has been trying
-    to rule out. So: read DATE1 off the first data row and bail if it doesn't
-    match what we requested.
-    """
-    reader = csv.DictReader(io.StringIO(text))
-    rows: list[dict] = []
-    seen_date: str | None = None
-    for raw in reader:
-        row = {(k or "").strip(): (v or "").strip() for k, v in raw.items()}
-        row_date_str = row.get("DATE1", "")
-        if seen_date is None and row_date_str:
-            seen_date = row_date_str
-        if row.get("SERIES", "").upper() != "EQ":
-            continue
-        rows.append(row)
+    def __init__(self, status: str):
+        super().__init__(status)
+        self.status = status
 
-    if not rows or seen_date is None:
-        return None
+
+def _validated_rows(text: str, requested: date, *, from_archive: bool) -> list[dict]:
+    """A valid matching file takes precedence even on special weekend sessions."""
+    eq = []
+    dates = set()
+    symbols = set()
     try:
-        # NSE's DATE1 format: "16-Jan-2026"
-        from datetime import datetime as _dt
+        reader = csv.DictReader(io.StringIO(text), strict=True)
+        for raw in reader:
+            row = {k.strip(): v.strip() for k, v in raw.items()}
+            dates.add(row["DATE1"])
+            if row["SERIES"].upper() != "EQ":
+                continue
+            symbol = row["SYMBOL"].upper()
+            if not symbol or symbol in symbols:
+                raise ValueError("missing or duplicate symbol")
+            symbols.add(symbol)
+            prices = [float(row[k]) for k in ("OPEN_PRICE", "HIGH_PRICE", "LOW_PRICE", "CLOSE_PRICE")]
+            previous = float(row["PREV_CLOSE"])
+            volume = float(row["TTL_TRD_QNTY"])
+            if (not all(math.isfinite(x) and x > 0 for x in prices)
+                    or not math.isfinite(previous) or previous < 0
+                    or not volume.is_integer() or volume < 0):
+                raise ValueError("invalid daily bar")
+            op, high, low, close = prices
+            if low > min(op, close) or high < max(op, close):
+                raise ValueError("inconsistent daily bar")
+            eq.append(row)
+        if not eq or len(dates) != 1:
+            raise ValueError("empty or mixed-date file")
+        actual = datetime.strptime(dates.pop(), "%d-%b-%Y").date()
+    except (KeyError, AttributeError, ValueError, csv.Error) as exc:
+        raise BhavcopyUnavailable("DATA_INVALID") from exc
+    if actual == requested:
+        return eq
+    # A stale payload on an ordinary weekday could be a publication error.
+    # Use the archive's prior-session response only on regular closure dates.
+    regular_closure = requested.weekday() >= 5 or (requested.month, requested.day) in {
+        (1, 26), (8, 15), (10, 2),
+    }
+    if from_archive and regular_closure and 0 < (requested - actual).days <= 7:
+        return []
+    raise BhavcopyUnavailable("DATA_INVALID")
 
-        parsed = _dt.strptime(seen_date, "%d-%b-%Y").date()
-    except ValueError:
+
+def _parse_bhavcopy_csv(text: str, requested_date: date) -> list[dict] | None:
+    try:
+        return _validated_rows(text, requested_date, from_archive=True) or None
+    except BhavcopyUnavailable:
         return None
-    if parsed != requested_date:
-        return None  # holiday/weekend: server served a stale prior-day file
 
+
+def _write_cache(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w",
+                                     newline="", encoding="utf-8") as f:
+        tmp = Path(f.name)
+        try:
+            if rows:
+                writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+                writer.writeheader()
+                writer.writerows(rows)
+            else:
+                f.write("NON_TRADING_DAY")
+        except BaseException:
+            f.close()
+            tmp.unlink(missing_ok=True)
+            raise
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _read_day(cache_dir: str, d: date, force_refresh: bool = False) -> list[dict]:
+    import requests
+
+    path = Path(_cache_path(cache_dir, d))
+    marker = Path(str(path) + ".empty")
+    if not force_refresh:
+        try:
+            if path.exists():
+                return _validated_rows(path.read_text(encoding="utf-8-sig"), d, from_archive=False)
+            if marker.exists() and marker.read_bytes() == b"NON_TRADING_DAY":
+                return []
+        except (OSError, UnicodeError) as exc:
+            raise BhavcopyUnavailable("DATA_INVALID") from exc
+    if d > date.today():
+        raise BhavcopyUnavailable("DOWNLOAD_FAILED")
+    try:
+        response = requests.get(NSE_BHAVCOPY_URL.format(ddmmyyyy=d.strftime("%d%m%Y")),
+                                headers=_HEADERS, timeout=20)
+        response.raise_for_status()
+    except (requests.RequestException, OSError) as exc:
+        raise BhavcopyUnavailable("DOWNLOAD_FAILED") from exc
+    rows = _validated_rows(response.text, d, from_archive=True)
+    _write_cache(path if rows else marker, rows)
     return rows
 
 
 def fetch_day(cache_dir: str, d: date, force_refresh: bool = False) -> list[dict] | None:
-    """One trading day's EQ-series bhavcopy rows: [{SYMBOL, OPEN_PRICE, HIGH_PRICE,
-    LOW_PRICE, CLOSE_PRICE, PREV_CLOSE, TTL_TRD_QNTY, ...}]. None if `d` wasn't
-    a trading day (weekend/holiday) — never raises for that, since "no market
-    that day" is an expected, common case, not a failure.
-
-    Cached to disk per date: a bhavcopy file never changes once published, so
-    once we have it there's no reason to ask NSE again.
-    """
-    path = _cache_path(cache_dir, d)
-    if not force_refresh and os.path.exists(path):
-        with open(path, "r", newline="", encoding="utf-8") as f:
-            rows = list(csv.DictReader(f))
-        return rows if rows else None
-    # A cached "no trading that day" marker: an empty file distinguishes
-    # "we checked and there's nothing" from "we haven't checked yet".
-    if not force_refresh and os.path.exists(path + ".empty"):
+    """Compatibility interface for quote history, calendar warmup and CSV export."""
+    if not force_refresh and os.path.isfile(_cache_path(cache_dir, d) + ".empty") and not os.path.isfile(_cache_path(cache_dir, d)):
         return None
-
     try:
-        import requests
-
-        url = NSE_BHAVCOPY_URL.format(ddmmyyyy=d.strftime("%d%m%Y"))
-        resp = requests.get(url, headers=_HEADERS, timeout=20)
-        resp.raise_for_status()
-    except Exception:
+        return _read_day(cache_dir, d, force_refresh) or None
+    except BhavcopyUnavailable:
         return None
-
-    rows = _parse_bhavcopy_csv(resp.text, d)
-    os.makedirs(cache_dir, exist_ok=True)
-    if rows is None:
-        # remember "not a trading day" so we don't re-request it every run
-        open(path + ".empty", "w").close()
-        return None
-
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(rows)
-    return rows
 
 
 class NSEBhavcopyData:
@@ -173,24 +212,17 @@ class NSEBhavcopyData:
         """Every EQ-series row for one day, shaped like history()'s per-bar
         dicts plus `symbol`/`name` — used by the band-study scan to read the
         WHOLE market for a day at once instead of one symbol at a time."""
-        rows = fetch_day(self.cache_dir, d)
-        if not rows:
-            return []
-        out = []
-        for row in rows:
-            try:
-                out.append(
-                    {
-                        "symbol": row["SYMBOL"].strip().upper(),
-                        "date": d.isoformat(),
-                        "open": float(row["OPEN_PRICE"]),
-                        "high": float(row["HIGH_PRICE"]),
-                        "low": float(row["LOW_PRICE"]),
-                        "close": float(row["CLOSE_PRICE"]),
-                        "prev_close": float(row["PREV_CLOSE"]),
-                        "volume": int(float(row["TTL_TRD_QNTY"])),
-                    }
-                )
-            except (KeyError, ValueError):
-                continue
-        return out
+        rows = _read_day(self.cache_dir, d)
+        return [
+            {
+                "symbol": row["SYMBOL"].upper(),
+                "date": d.isoformat(),
+                "open": float(row["OPEN_PRICE"]),
+                "high": float(row["HIGH_PRICE"]),
+                "low": float(row["LOW_PRICE"]),
+                "close": float(row["CLOSE_PRICE"]),
+                "prev_close": float(row["PREV_CLOSE"]),
+                "volume": int(float(row["TTL_TRD_QNTY"])),
+            }
+            for row in rows
+        ]

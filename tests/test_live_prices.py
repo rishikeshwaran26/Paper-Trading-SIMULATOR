@@ -238,3 +238,25 @@ def test_sources_endpoint_reports_diagnostics(client):
     body = client.get("/prices/sources").get_json()
     assert "mode" in body and "market_open" in body
     assert "reachable" in body["nse"]  # honest about whether NSE works here
+
+
+def test_minute_chart_requests_exact_event_session(client, monkeypatch):
+    import pandas as pd
+    import yfinance as yf
+    from engine.prices import CachedPriceSource, ChainedPriceSource, YFinancePriceSource
+
+    times = pd.to_datetime(["2026-11-19 03:45Z", "2026-11-20 03:45Z", "2026-11-20 03:47Z"])
+    frame = pd.DataFrame({"Open": 101, "High": 105, "Low": 100, "Close": 103, "Volume": 250}, index=times)
+    def history(self, **options):
+        assert options == {"start": "2026-11-20", "end": "2026-11-21", "interval": "1m",
+                           "auto_adjust": False, "prepost": False}
+        return frame
+    monkeypatch.setattr(yf.Ticker, "history", history)
+    client.application.config["PRICE_SOURCE"] = CachedPriceSource(ChainedPriceSource([YFinancePriceSource()]))
+    url = "/prices/TCS/history?period=1d&interval=1m&date=2026-11-20"
+    response = client.get(url)
+    assert response.status_code == 200
+    assert [c["date"] for c in response.json["candles"]] == ["2026-11-20 09:15", "2026-11-20 09:17"]
+    frame = frame.iloc[:1]
+    assert client.get(url).status_code == 404
+    assert client.get(url.replace("2026-11-20", "bad-date")).status_code == 400

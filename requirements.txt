@@ -14,5 +14,11 @@ nsepython>=2.0
 # only source here that provides history for the price charts.
 yfinance>=0.2
 
+# Historical AMFI workbook normalization
+pandas>=2.0
+openpyxl>=3.1
+
 # --- dev / tests ---
 pytest>=8.0
+duckdb>=1.2,<2
+filelock>=3.12,<4

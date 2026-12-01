@@ -95,7 +95,7 @@ def migrate(root: str = DEFAULT_ROOT, dry_run: bool = False, force: bool = False
         pdoc = _read_json(os.path.join(user_dir, "portfolios.json")) or {}
         pdata = pdoc.get("portfolios", {})
         if pdata:
-            mgr = SqlitePortfolioManager(db, uid)
+            mgr = SqlitePortfolioManager(db, uid).load()
             for name, raw in pdata.items():
                 p = Portfolio.from_dict(raw)
                 mgr.portfolios[name] = p

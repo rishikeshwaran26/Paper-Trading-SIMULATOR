@@ -37,6 +37,7 @@ async function request(path, options = {}) {
   }
 
   // Parse the body if there is one (some responses could be empty).
+  if (res.ok && res.headers.get("content-type")?.startsWith("text/csv")) return res.blob();
   const text = await res.text();
   let body = null;
   if (text) {
@@ -64,6 +65,16 @@ async function request(path, options = {}) {
 const enc = encodeURIComponent;
 
 export const api = {
+  reportCoverage: () => request("/report/coverage"),
+  assetUniverse: () => request("/report/asset-universe"),
+  refreshAssetUniverse: (force = false) => request("/report/asset-universe" + (force ? "?force=1" : ""), {method: "POST"}),
+  shortStudy: (start = false) => request("/gap-study/short-replay", {method:start ? "POST" : "GET"}),
+  shortStudyEvents: params => request("/gap-study/short-replay/events?" + new URLSearchParams(params)),
+  shortStudyExport: () => request("/gap-study/short-replay/events.csv"),
+  gapEvaluation: (start = false) => request("/gap-study/evaluation", {method:start ? "POST" : "GET"}),
+  gapEvaluationEvents: () => request("/gap-study/evaluation/events.csv"),
+  gapStudy: (start, end) => request("/gap-study?" + new URLSearchParams({start, end})),
+  gapSession: (symbol, day) => request("/gap-study/" + enc(symbol) + "/" + enc(day)),
   // auth
   authStatus: () => request("/auth/status"),
   register: (username, password) =>
@@ -130,8 +141,8 @@ export const api = {
   // live prices (Phase 4)
   refreshPrices: () => request("/prices/refresh", { method: "POST" }),
   priceSources: () => request("/prices/sources"),
-  priceHistory: (symbol, period = "1mo", interval = "1d") =>
-    request(`/prices/${enc(symbol)}/history?period=${enc(period)}&interval=${enc(interval)}`),
+  priceHistory: (symbol, period = "1mo", interval = "1d", date) =>
+    request(`/prices/${enc(symbol)}/history?period=${enc(period)}&interval=${enc(interval)}${date ? `&date=${enc(date)}` : ""}`),
 
   // backtest (did a past spike actually revert?)
   runBacktest: (payload) => request("/backtest/run", { method: "POST", body: JSON.stringify(payload) }),
@@ -147,6 +158,7 @@ export const api = {
   getBandStudyRunCaps: (id) => request(`/band-study/runs/${enc(id)}/caps`),
   getBandStudyRunWeek52: (id) => request(`/band-study/runs/${enc(id)}/week52`),
   getBandStudyRunListingDates: (id) => request(`/band-study/runs/${enc(id)}/listing-dates`),
+  getBandStudyRunRanks: (id) => request(`/band-study/runs/${enc(id)}/ranks`),
 
   // trading-day calendar (nav widget)
   calendarMonth: (year, month) => request(`/calendar/month?year=${year}&month=${month}`),

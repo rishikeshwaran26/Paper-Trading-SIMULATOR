@@ -8,8 +8,10 @@ import JournalPage from "./pages/JournalPage.jsx";
 import AnalyticsPage from "./pages/AnalyticsPage.jsx";
 import WatchlistPage from "./pages/WatchlistPage.jsx";
 import BacktestPage from "./pages/BacktestPage.jsx";
+import GapStudy from "./pages/GapStudy.jsx";
 import StockChartPage from "./pages/StockChartPage.jsx";
 import PatternLibraryPage from "./pages/PatternLibraryPage.jsx";
+import ReportPage from "./pages/ReportPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import { api } from "./api.js";
 import { getToken, clearToken } from "./auth.js";
@@ -61,8 +63,10 @@ export default function App() {
           <Route path="/strategies/:name/analytics" element={<AnalyticsPage />} />
           <Route path="/watchlist" element={<WatchlistPage />} />
           <Route path="/backtest" element={<BacktestPage />} />
+          <Route path="/gap-study" element={<GapStudy />} />
           <Route path="/backtest/chart/:symbol" element={<StockChartPage />} />
           <Route path="/patterns" element={<PatternLibraryPage />} />
+          <Route path="/report" element={<ReportPage />} />
         </Routes>
       </Layout>
     </BrowserRouter>

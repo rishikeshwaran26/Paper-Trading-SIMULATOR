@@ -48,6 +48,74 @@ function dayExtremePct(t, day, which) {
   return ((price - t.close) / t.close) * 100;
 }
 
+// Calculate percentage change of Next Open relative to the touch day's close.
+// Display/analysis only — never used in touch detection or prediction logic.
+export function nextOpenPct(nextOpen, touchClose) {
+  if (nextOpen == null || touchClose == null) return null;
+  const no = Number(nextOpen);
+  const tc = Number(touchClose);
+  if (!isFinite(no) || !isFinite(tc) || tc === 0) return null;
+  return ((no - tc) / tc) * 100;
+}
+
+export function formatNextOpenPct(val) {
+  if (val == null || !isFinite(val)) return "N/A";
+  const num = Number(val);
+  const fixed = num.toFixed(2);
+  if (fixed === "0.00" || fixed === "-0.00") return "0.00%";
+  if (num > 0) return `+${fixed}%`;
+  return `${fixed}%`;
+}
+
+// Calculate percentage change for the trading day immediately before the touch date.
+// Formula: ((previous trading day's close - the trading day before that close) / the trading day before that close) * 100
+// Display/analysis only — never used in touch detection or prediction logic.
+export function prevClosePct(prevClose, priorClose) {
+  if (prevClose == null || priorClose == null) return null;
+  const p1 = Number(prevClose);
+  const p2 = Number(priorClose);
+  if (!isFinite(p1) || !isFinite(p2) || p2 === 0) return null;
+  return ((p1 - p2) / p2) * 100;
+}
+
+export function formatPrevClosePct(val) {
+  if (val == null || !isFinite(val)) return "—";
+  const num = Number(val);
+  const fixed = num.toFixed(2);
+  if (fixed === "0.00" || fixed === "-0.00") return "0.00%";
+  if (num > 0) return `+${fixed}%`;
+  return `${fixed}%`;
+}
+
+export function getPrevClosePct(t, findDay) {
+  if (!t) return null;
+  const d1 = findDay ? findDay(t, -1) : (t.before_days ?? []).find((d) => d.offset === -1);
+  const d2 = findDay ? findDay(t, -2) : (t.before_days ?? []).find((d) => d.offset === -2);
+  const prevClose = d1?.close ?? t.prev_close ?? null;
+  const priorClose = d2?.close ?? null;
+  return prevClosePct(prevClose, priorClose);
+}
+
+// Display the stock symbol followed by its AMFI market-cap ranking in parentheses.
+// If unmatched or unavailable, displays `(-)` (every stock must display parentheses).
+export function formatSymbolWithRank(symbol, rank) {
+  if (!symbol) return "";
+  const hasRank = rank != null && rank !== "" && rank !== "-" && !isNaN(Number(rank));
+  const rankStr = hasRank ? String(Number(rank)) : "-";
+  return `${symbol} (${rankStr})`;
+}
+
+// Copy text (symbol or date) to the system clipboard using the browser Clipboard API.
+export async function copyToClipboard(text) {
+  if (!navigator?.clipboard?.writeText) {
+    throw new Error("Clipboard API unavailable");
+  }
+  await navigator.clipboard.writeText(text);
+  return text;
+}
+export const copySymbolToClipboard = copyToClipboard;
+export const copyDateToClipboard = copyToClipboard;
+
 // In "all days" view no single day is selected, so `_day` is null. The touch
 // itself carries the same `high`/`low`/`close` fields, so it stands in — the
 // same convention the outcome filter uses there (it falls back to the touch
@@ -104,7 +172,7 @@ function getDayMove(t, d, metric = "close") {
   return d.pct_from_touch;
 }
 
-function sortValue(t, key, viewDay, findDay, metric = "close", w52 = {}) {
+export function sortValue(t, key, viewDay, findDay, metric = "close", w52 = {}) {
   // The per-day columns sort on whichever move is currently being scored, so
   // the ordering always matches the numbers actually on screen.
   const move = (d) => getDayMove(t, d, metric);
@@ -117,6 +185,12 @@ function sortValue(t, key, viewDay, findDay, metric = "close", w52 = {}) {
   if (key === "_high") return dayExtremePct(t, viewDay === 0 ? t : findDay(t, viewDay), "high");
   if (key === "_low") return dayExtremePct(t, viewDay === 0 ? t : findDay(t, viewDay), "low");
   if (key === "_gap") return dayGapPct(t, viewDay, findDay);
+  // PREV CLOSE: sorts numerically by percentage change of trading day immediately before touch date.
+  // Display/analysis field only — never used by touch detection or prediction logic.
+  if (key === "_prev_close") return getPrevClosePct(t, findDay);
+  // Next Open: sorts numerically by the unrounded percentage change relative to touch-day close.
+  // This is a display/analysis field only — never used by touch detection or prediction logic.
+  if (key === "_next_open") return nextOpenPct(findDay(t, 1)?.open, t.close);
   if (key === "_w52_low") return w52[w52Key(t)]?.w52_low ?? null;
   if (key === "_w52_high") return w52[w52Key(t)]?.w52_high ?? null;
   if (key.startsWith("offset:")) return move(findDay(t, Number(key.slice(7)))) ?? null;
@@ -147,6 +221,10 @@ function beforeWindowMove(t, span) {
 // short could not have been opened at all. Counting those in a short-selling
 // study measures trades nobody could have placed, which is why they are
 // excluded by default rather than offered as a neutral filter.
+function hasStudyResults(status) {
+  return status === "done" || status === "incomplete";
+}
+
 function isCircuitLocked(t) {
   if (t.touch_pct == null || t.close_pct == null) return false;
   return Math.abs(t.touch_pct - t.close_pct) <= 0.15;
@@ -394,7 +472,7 @@ function BandStudy({ singleDate }) {
 
   const [run, setRun] = useState(null);
   const [runs, setRuns] = useState([]);
-  const [caps, setCaps] = useState({});   // symbol -> "large"|"mid"|"small"|"unknown"
+  const caps = run?.caps ?? {};
   const [w52, setW52] = useState({});     // "SYMBOL|DATE" -> { bucket, w52_high, w52_low }
   const [listingDates, setListingDates] = useState({}); // symbol -> "YYYY-MM-DD"
   const [status, setStatus] = useState(null);
@@ -416,7 +494,6 @@ function BandStudy({ singleDate }) {
 
   async function loadRun(id) {
     setLoading(true);
-    setCaps({});
     setW52({});
     setListingDates({});
     try {
@@ -437,11 +514,7 @@ function BandStudy({ singleDate }) {
         viewAfter: f.viewAfter == null ? null : Math.max(1, Math.min(f.viewAfter, nf)),
         beforeMove: { ...f.beforeMove, offset: Math.max(f.beforeMove.offset, -nb || -1) },
       }));
-      // Caps are fetched separately so the run loads instantly and badges arrive
-      // a moment later (first call fetches from Yahoo, subsequent from cache).
-      api.getBandStudyRunCaps(id).then((c) => setCaps(c.caps ?? {})).catch(() => {});
-      // Same deal for the 52-week labels — rebuilt from the bhavcopy cache, so
-      // the first call on a wide run takes a few seconds and later ones don't.
+      // 52-week labels are rebuilt separately from the bhavcopy cache.
       api.getBandStudyRunWeek52(id).then((w) => setW52(w.week52 ?? {})).catch(() => {});
       api.getBandStudyRunListingDates(id).then((l) => setListingDates(l.listing_dates ?? {})).catch(() => {});
     } catch (e) {
@@ -457,7 +530,7 @@ function BandStudy({ singleDate }) {
       // Single date and band study share one run history — only resume a run
       // that matches this mode (single-day range vs multi-day range).
       const latestDone = list.find(
-        (r) => r.status === "done" && (singleDate ? r.start_date === r.end_date : r.start_date !== r.end_date)
+        (r) => hasStudyResults(r.status) && (singleDate ? r.start_date === r.end_date : r.start_date !== r.end_date)
       );
       if (latestDone) await loadRun(latestDone.id);
       else setLoading(false);
@@ -472,10 +545,10 @@ function BandStudy({ singleDate }) {
       try {
         const st = await api.bandStudyStatus();
         setStatus(st);
-        if (st.status === "done" || st.status === "error") {
+        if (hasStudyResults(st.status) || st.status === "error") {
           clearInterval(pollRef.current);
           await loadHistory();
-          if (st.status === "done" && st.run_id) await loadRun(st.run_id);
+          if (hasStudyResults(st.status) && st.run_id) await loadRun(st.run_id);
         }
       } catch {
         clearInterval(pollRef.current);
@@ -560,7 +633,7 @@ function BandStudy({ singleDate }) {
       if (filters.tradeable === "exclude_locked" && isCircuitLocked(t)) return false;
       if (filters.tradeable === "only_locked" && !isCircuitLocked(t)) return false;
       if (!filters.cap.includes("all")) {
-        const bucket = caps[t.symbol] ?? "unknown";
+        const bucket = caps[`${t.symbol}|${t.date}`] ?? "unknown";
         if (!filters.cap.includes(bucket)) return false;
       }
       if (!filters.dow.includes("all") && !filters.dow.includes(touchDow(t))) return false;
@@ -650,10 +723,18 @@ function BandStudy({ singleDate }) {
     if (viewDay > viewAfter || viewDay < -viewBefore) setViewDay(1);
   }, [viewAfter, viewBefore, viewDay]);
 
-  // Click cycle per heading: normal -> ascending -> descending -> normal again.
+  // Click cycle per heading:
+  // For _next_open: descending (highest to lowest) -> ascending (lowest to highest) -> normal.
+  // For other columns: ascending -> descending -> normal.
   function toggleSort(key) {
     setSort((s) => {
-      if (s.key !== key) return { key, dir: "asc" };
+      if (s.key !== key) {
+        return { key, dir: key === "_next_open" ? "desc" : "asc" };
+      }
+      if (key === "_next_open") {
+        if (s.dir === "desc") return { key, dir: "asc" };
+        return { key: null, dir: null };
+      }
       if (s.dir === "asc") return { key, dir: "desc" };
       return { key: null, dir: null };
     });
@@ -787,6 +868,23 @@ function BandStudy({ singleDate }) {
       {loading && <Loading label="Loading…" />}
       <ErrorBanner error={error} onRetry={() => run?.run?.id && loadRun(run.run.id)} />
 
+      {run?.run.amfi_warning && (
+        <div className="card" role="status">{run.run.amfi_warning}</div>
+      )}
+      {run?.run.coverage?.amfi_warning && !run.run.amfi_warning && (
+        <div className="card" role="status">This scan originally recorded limited AMFI coverage. The table uses the available historical data.</div>
+      )}
+      {run?.run.status === "incomplete" && (
+        <div className="card inline-error">
+          <strong>Incomplete historical coverage</strong>
+          {Object.entries(run.run.coverage?.dates ?? {})
+            .filter(([, state]) => state === "DOWNLOAD_FAILED" || state === "DATA_INVALID")
+            .map(([day, state]) => <div key={day}>{day} · {state === "DATA_INVALID" ? "Invalid file" : "Download failed"}</div>)}
+          {Object.entries(run.run.coverage?.missing_symbol_dates ?? {})
+            .map(([day, symbols]) => <div key={day}>{day} · Missing bars for {symbols.join(", ")}</div>)}
+          {run.run.coverage?.short_windows?.map((message) => <div key={message}>{message}</div>)}
+        </div>
+      )}
       {run && run.run.status === "error" && (
         <div className="card"><div className="inline-error">This run failed: {run.run.error}</div></div>
       )}
@@ -799,7 +897,7 @@ function BandStudy({ singleDate }) {
         </div>
       )}
 
-      {run && run.run.status === "done" && touches.length > 0 && (
+      {run && hasStudyResults(run.run.status) && touches.length > 0 && (
         <BandStudyResult
           run={run.run}
           touches={visibleTouches}
@@ -888,6 +986,68 @@ function BandStudyResult({
   const [saveError, setSaveError] = useState(null);
   const [saveOk, setSaveOk] = useState(null); // saved pattern id on success
 
+  // --- Click-to-copy symbol & date state ------------------------------------
+  const [copiedSymbol, setCopiedSymbol] = useState(null);
+  const [copyError, setCopyError] = useState(null);
+  const [copyErrorSymbol, setCopyErrorSymbol] = useState(null);
+
+  const [copiedDateKey, setCopiedDateKey] = useState(null);
+  const [copyDateError, setCopyDateError] = useState(null);
+  const [copyDateErrorKey, setCopyDateErrorKey] = useState(null);
+
+  // --- Section collapse state -----------------------------------------------
+  const [dayTableExpanded, setDayTableExpanded] = useState(true);
+
+  async function handleCopySymbol(sym, e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    try {
+      await copyToClipboard(sym);
+      setCopiedSymbol(sym);
+      setCopyError(null);
+      setCopyErrorSymbol(null);
+      setTimeout(() => {
+        setCopiedSymbol((cur) => (cur === sym ? null : cur));
+      }, 1500);
+    } catch (err) {
+      const msg = err?.message || "Failed to copy";
+      setCopyError(msg);
+      setCopyErrorSymbol(sym);
+      setCopiedSymbol(null);
+      setTimeout(() => {
+        setCopyErrorSymbol((cur) => (cur === sym ? null : cur));
+        setCopyError(null);
+      }, 3000);
+    }
+  }
+
+  async function handleCopyDate(dateStr, rowKey, e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    try {
+      await copyToClipboard(dateStr);
+      setCopiedDateKey(rowKey);
+      setCopyDateError(null);
+      setCopyDateErrorKey(null);
+      setTimeout(() => {
+        setCopiedDateKey((cur) => (cur === rowKey ? null : cur));
+      }, 1500);
+    } catch (err) {
+      const msg = err?.message || "Failed to copy";
+      setCopyDateError(msg);
+      setCopyDateErrorKey(rowKey);
+      setCopiedDateKey(null);
+      setTimeout(() => {
+        setCopyDateErrorKey((cur) => (cur === rowKey ? null : cur));
+        setCopyDateError(null);
+      }, 3000);
+    }
+  }
+
   function openSaveDialog() {
     setPatternName("");
     setSaveError(null);
@@ -938,7 +1098,7 @@ function BandStudyResult({
 
   return (
     <>
-      {run.missing_count > 0 && (
+      {run.missing_count > 0 && run.source !== "bhavcopy" && (
         <div className="inline-error" style={{ marginBottom: 12 }}>
           <strong>{run.missing_count} symbol{run.missing_count === 1 ? "" : "s"} could not be fetched</strong> even
           after a retry, so this run's coverage is incomplete: {run.missing_symbols.join(", ")}.
@@ -1070,55 +1230,80 @@ function BandStudyResult({
           from the touch day's close, so "day +3" answers "where is it now, 3
           days on?" and "day -3" answers "where was it, 3 days before?" */}
       <div className="card">
-        <div className="card-title">
-          {metric === "daily"
-            ? "Each day's own day-over-day move vs previous day (up vs down kept separate)"
-            : metric === "intraday"
-            ? "Each day's own open→close move (up vs down kept separate)"
-            : "Cumulative move by each tracked day (up vs down kept separate)"}
+        <div
+          className="card-title"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-start",
+            gap: 8,
+            marginBottom: dayTableExpanded ? 14 : 0,
+          }}
+        >
+          <span>
+            {metric === "daily"
+              ? "Each day's own day-over-day move vs previous day (up vs down kept separate)"
+              : metric === "intraday"
+              ? "Each day's own open→close move (up vs down kept separate)"
+              : "Cumulative move by each tracked day (up vs down kept separate)"}
+          </span>
+          <button
+            type="button"
+            className="section-toggle-btn"
+            onClick={() => setDayTableExpanded((prev) => !prev)}
+            aria-expanded={dayTableExpanded}
+            aria-label={dayTableExpanded ? "Collapse section" : "Expand section"}
+            title={dayTableExpanded ? "Collapse section" : "Expand section"}
+          >
+            {dayTableExpanded ? "⌃" : "⌄"}
+          </button>
         </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Day</th>
-              <th className="num">Scored</th>
-              <th className="num">Up</th>
-              <th className="num">Avg up move</th>
-              <th className="num">Down</th>
-              <th className="num">Avg down move</th>
-              <th className="num" title={`Expected % per trade, after ${ROUND_TRIP_COST_PCT}% round-trip costs`}>
-                EV (net)
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {allPerDay.map((d) => (
-              <tr
-                key={d.offset}
-                className="clickable"
-                onClick={() => onViewDay(d.offset)}
-                style={!showingAll && d.offset === viewDay ? { background: "var(--accent-soft)" } : undefined}
-              >
-                <td><strong>{dayLabel(d.offset)}</strong></td>
-                <td className="num">{d.scored}</td>
-                <td className="num">{d.up_count} <span className="muted">({d.up_pct}%)</span></td>
-                <td className="num pos">{d.avg_pct_up != null ? pct(d.avg_pct_up) : "—"}</td>
-                <td className="num">{d.down_count} <span className="muted">({d.down_pct}%)</span></td>
-                <td className="num neg">{d.avg_pct_down != null ? pct(d.avg_pct_down) : "—"}</td>
-                <td className={`num ${d.ev == null ? "" : d.ev > 0 ? "pos" : "neg"}`}>
-                  {d.ev != null ? pct(d.ev) : "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-        <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>
-          <strong>EV (net)</strong> is what one trade averages after {ROUND_TRIP_COST_PCT}% round-trip costs
-          (brokerage, STT, stamp duty, exchange fees). A high down-% still loses money when the minority that rise,
-          rise further — this column is the one that catches that.
-        </p>
+        {dayTableExpanded && (
+          <>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th className="num">Scored</th>
+                    <th className="num">Up</th>
+                    <th className="num">Avg up move</th>
+                    <th className="num">Down</th>
+                    <th className="num">Avg down move</th>
+                    <th className="num" title={`Expected % per trade, after ${ROUND_TRIP_COST_PCT}% round-trip costs`}>
+                      EV (net)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allPerDay.map((d) => (
+                    <tr
+                      key={d.offset}
+                      className="clickable"
+                      onClick={() => onViewDay(d.offset)}
+                      style={!showingAll && d.offset === viewDay ? { background: "var(--accent-soft)" } : undefined}
+                    >
+                      <td><strong>{dayLabel(d.offset)}</strong></td>
+                      <td className="num">{d.scored}</td>
+                      <td className="num">{d.up_count} <span className="muted">({d.up_pct}%)</span></td>
+                      <td className="num pos">{d.avg_pct_up != null ? pct(d.avg_pct_up) : "—"}</td>
+                      <td className="num">{d.down_count} <span className="muted">({d.down_pct}%)</span></td>
+                      <td className="num neg">{d.avg_pct_down != null ? pct(d.avg_pct_down) : "—"}</td>
+                      <td className={`num ${d.ev == null ? "" : d.ev > 0 ? "pos" : "neg"}`}>
+                        {d.ev != null ? pct(d.ev) : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>
+              <strong>EV (net)</strong> is what one trade averages after {ROUND_TRIP_COST_PCT}% round-trip costs
+              (brokerage, STT, stamp duty, exchange fees). A high down-% still loses money when the minority that rise,
+              rise further — this column is the one that catches that.
+            </p>
+          </>
+        )}
       </div>
 
       {/* Save Pattern dialog — backdrop + centred card, same z-layer as the
@@ -1232,6 +1417,13 @@ function BandStudyResult({
               <tr>
                 <th className="sortable" onClick={() => onSort("symbol")}>Symbol{sortArrow("symbol")}</th>
                 <th className="num sortable" onClick={() => onSort("date")}>Touch date{sortArrow("date")}</th>
+                <th
+                  className="num sortable"
+                  onClick={() => onSort("_prev_close")}
+                  title="Percentage change for the trading day immediately before the touch date: ((D-1 close − D-2 close) / D-2 close) × 100"
+                >
+                  PREV CLOSE{sortArrow("_prev_close")}
+                </th>
                 <th className="num sortable" onClick={() => onSort("touch_pct")}>Touch %{sortArrow("touch_pct")}</th>
                 <th className="num sortable" onClick={() => onSort("close_pct")}>Close %{sortArrow("close_pct")}</th>
                 {showingAll ? (
@@ -1242,8 +1434,8 @@ function BandStudyResult({
                   ))
                 ) : (
                   <>
-                    <th className="num sortable" onClick={() => onSort("_gap")} title="This day's own open, against the close of the trading day right before it">
-                      Open{sortArrow("_gap")}
+                    <th className="num sortable" onClick={() => onSort("_next_open")} title="Opening price of the next trading session after the touch date (Day +1 open) and % change relative to touch close. Display only — not used in any calculations.">
+                      NEXT OPEN{sortArrow("_next_open")}
                     </th>
                     <th
                       className="num sortable"
@@ -1283,13 +1475,32 @@ function BandStudyResult({
                     <td>
                       <div className="symbol-cell">
                         <div className="symbol-cell-top">
-                          <Link
-                            to={`/backtest/chart/${encodeURIComponent(t.symbol)}?date=${encodeURIComponent(t.date)}`}
-                            target="_blank"
-                            title="Open the candlestick chart in a new tab"
+                          <span
+                            className="symbol-copy"
+                            onClick={(e) => handleCopySymbol(t.symbol, e)}
+                            title={`Click to copy ${t.symbol}`}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                handleCopySymbol(t.symbol, e);
+                              }
+                            }}
                           >
-                            <strong>{t.symbol}</strong>
-                          </Link>
+                            <strong>{formatSymbolWithRank(t.symbol, t.amfi_rank)}</strong>
+                          </span>
+                          {copiedSymbol === t.symbol && (
+                            <span className="copied-badge" title="Symbol copied to clipboard">
+                              Copied!
+                            </span>
+                          )}
+                          {copyErrorSymbol === t.symbol && copyError && (
+                            <span className="copy-error-badge" title={copyError}>
+                              {copyError}
+                            </span>
+                          )}
+                          <Link to={`/backtest/chart/${encodeURIComponent(t.symbol)}?date=${encodeURIComponent(t.date)}`}>1-min chart</Link>
                           <div className="symbol-tags">
                             {t.corporate_action_suspected && (
                               <span className="tag warn" title="Bhavcopy vs Yahoo-adjusted price disagree sharply — likely a split/bonus, not a real move">
@@ -1301,9 +1512,9 @@ function BandStudyResult({
                                 frozen
                               </span>
                             )}
-                            {caps[t.symbol] && caps[t.symbol] !== "unknown" && (
-                              <span className={`tag cap-${caps[t.symbol]}`} title={`${caps[t.symbol]} cap`}>
-                                {caps[t.symbol]}
+                            {caps[`${t.symbol}|${t.date}`] && caps[`${t.symbol}|${t.date}`] !== "unknown" && (
+                              <span className={`tag cap-${caps[`${t.symbol}|${t.date}`]}`} title={`${caps[`${t.symbol}|${t.date}`]} cap`}>
+                                {caps[`${t.symbol}|${t.date}`]}
                               </span>
                             )}
                             {listingDates[t.symbol] && (() => {
@@ -1337,8 +1548,50 @@ function BandStudyResult({
                       </div>
                     </td>
                     <td className="num">
-                      {t.date} <span className="muted">({dayName(t.date)})</span>
+                      <span
+                        className="date-copy"
+                        onClick={(e) => handleCopyDate(t.date, `${t.symbol}|${t.date}`, e)}
+                        title={`Click to copy ${t.date}`}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleCopyDate(t.date, `${t.symbol}|${t.date}`, e);
+                          }
+                        }}
+                      >
+                        {t.date}
+                      </span>{" "}
+                      <span className="muted">({dayName(t.date)})</span>
+                      {copiedDateKey === `${t.symbol}|${t.date}` && (
+                        <span className="copied-badge" title="Date copied to clipboard" style={{ marginLeft: 6 }}>
+                          Copied!
+                        </span>
+                      )}
+                      {copyDateErrorKey === `${t.symbol}|${t.date}` && copyDateError && (
+                        <span className="copy-error-badge" title={copyDateError} style={{ marginLeft: 6 }}>
+                          {copyDateError}
+                        </span>
+                      )}
                     </td>
+                    {(() => {
+                      const pctVal = getPrevClosePct(t, findDay);
+                      const pctStr = formatPrevClosePct(pctVal);
+                      const pctCls = pctVal == null ? "muted" : pctVal > 0 ? "pos" : pctVal < 0 ? "neg" : "";
+                      const d1 = findDay ? findDay(t, -1) : null;
+                      const d2 = findDay ? findDay(t, -2) : null;
+                      const p1 = d1?.close ?? t.prev_close;
+                      const p2 = d2?.close;
+                      const tip = d2 && p1 != null && p2 != null
+                        ? `Previous session (${d1?.date ?? "D-1"}) close ${rupees(p1)} vs prior session (${d2.date}) close ${rupees(p2)}`
+                        : "Previous close data unavailable";
+                      return (
+                        <td className={`num ${pctCls}`} title={tip}>
+                          <div>{pctStr}</div>
+                        </td>
+                      );
+                    })()}
                     <td className={`num ${t.direction === "up" ? "pos" : "neg"}`}>{pct(t.touch_pct)}</td>
                     <td className="num">
                       <div>{pct(t.close_pct)}</div>
@@ -1369,12 +1622,35 @@ function BandStudyResult({
                     ) : (
                       <>
                         {(() => {
-                          const g = dayGapPct(t, viewDay, findDay);
-                          const openRaw = t._day?.open;
+                          // NEXT OPEN: always the next trading session's (Day+1) open price
+                          // and its percentage change relative to the touch day's closing price.
+                          // Display/analysis only — never used in any calculations or predictions.
+                          const nextDay = findDay(t, 1);
+                          const nextOpen = nextDay?.open ?? null;
+                          const nextDate = nextDay?.date ?? null;
+                          const touchClose = t.close ?? null;
+                          const pctVal = nextOpenPct(nextOpen, touchClose);
+                          const pctStr = formatNextOpenPct(pctVal);
+                          const pctCls = pctVal == null ? "muted" : pctVal > 0 ? "pos" : pctVal < 0 ? "neg" : "";
+
                           return (
-                            <td className={`num ${g == null ? "" : g >= 0 ? "pos" : "neg"}`}>
-                              <div>{g != null ? pct(g) : "—"}</div>
-                              {openRaw != null && <div className="muted" style={{ fontSize: 11 }}>{rupees(openRaw)}</div>}
+                            <td
+                              className="num"
+                              title={nextDate ? `Next session (${nextDate}) opening price` : "No next session data available"}
+                            >
+                              {nextOpen != null ? (
+                                <>
+                                  <div className={pctCls}>{pctStr}</div>
+                                  <div className="muted" style={{ fontSize: 11 }}>
+                                    {rupees(nextOpen)}
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <div className="muted">N/A</div>
+                                  <div className="muted" style={{ fontSize: 11 }}>N/A</div>
+                                </>
+                              )}
                             </td>
                           );
                         })()}
@@ -1470,12 +1746,13 @@ function FilterDrawer({
   const sortCols = [
     ["symbol", "Symbol"],
     ["date", "Touch date"],
+    ["_prev_close", "PREV CLOSE"],
     ["touch_pct", "Touch %"],
     ["close_pct", "Close %"],
     ["_pct", `${viewDay === 0 ? "Viewed day" : dayLabel(viewDay)} change`],
     ["_low", "Low"],
     ["_high", "High"],
-    ["_gap", "Open"],
+    ["_next_open", "NEXT OPEN"],
     ["_w52_low", "52w Low"],
     ["_w52_high", "52w High"],
   ];
@@ -1649,7 +1926,7 @@ function FilterDrawer({
                 { key: "small", label: "Small cap",  note: "Rank 251+ (SEBI / AMFI)" },
                 { key: "unknown", label: "Unknown",  note: "unclassified / other" },
               ];
-              const countFor = (k) => rows.filter((t) => (caps[t.symbol] ?? "unknown") === k).length;
+              const countFor = (k) => rows.filter((t) => (caps[`${t.symbol}|${t.date}`] ?? "unknown") === k).length;
               const isAll = filters.cap.includes("all");
               const toggleCap = (k) => {
                 if (k === "all") { set({ cap: ["all"] }); return; }
@@ -1685,8 +1962,7 @@ function FilterDrawer({
                     ))}
                   </div>
                   <p className="drawer-note">
-                    Buckets use SEBI thresholds: large ≥ ₹20,000 cr, mid ₹5,000–20,000 cr, small below ₹5,000 cr.
-                    Caps are fetched from Yahoo Finance for touched symbols only and cached for 7 days.
+                    Buckets use official SEBI / AMFI historical classification as of the touch date (Large cap: Top 100, Mid cap: Rank 101–250, Small cap: Rank 251+).
                     Multi-select — pick any combination.
                   </p>
                 </>

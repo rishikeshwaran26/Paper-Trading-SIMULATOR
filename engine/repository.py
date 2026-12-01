@@ -25,7 +25,9 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from .alerts import ACTIVE, DISMISSED, TRIGGERED, Alert
+from .amfi_historical import load_amfi_dataset
 from .db import transaction
+from .errors import PortfolioConflict
 from .manager import PortfolioManager
 from .models import ClosedLot, Holding, Transaction
 from .portfolio import Portfolio
@@ -46,6 +48,8 @@ class SqlitePortfolioManager(PortfolioManager):
         self.portfolios: dict[str, Portfolio] = {}
         # Set for the base class's benefit; nothing reads it in SQLite mode.
         self.path = db_path
+        self._versions: dict[str, tuple[int, int]] = {}
+        self._original: dict[str, dict] = {}
 
     # -- load -----------------------------------------------------------------
     def load(self) -> "SqlitePortfolioManager":
@@ -55,9 +59,12 @@ class SqlitePortfolioManager(PortfolioManager):
         rather than one per portfolio — avoiding the N+1 query problem.
         """
         self.portfolios = {}
+        self._original.clear()
+        self._versions.clear()
         with transaction(self.db_path) as conn:
+            conn.execute("BEGIN")  # all four reads must see the same revision
             prows = conn.execute(
-                "SELECT id, name, cash, starting_cash FROM portfolios WHERE user_id = ? ORDER BY id",
+                "SELECT id, name, cash, starting_cash, revision FROM portfolios WHERE user_id = ? ORDER BY id",
                 (self.user_id,),
             ).fetchall()
             if not prows:
@@ -68,6 +75,7 @@ class SqlitePortfolioManager(PortfolioManager):
                 p = Portfolio(name=r["name"], cash=r["cash"], starting_cash=r["starting_cash"])
                 self.portfolios[r["name"]] = p
                 by_id[r["id"]] = p
+                self._versions[p.name] = (r["id"], r["revision"])
 
             ids = tuple(by_id)
             marks = ",".join("?" * len(ids))
@@ -122,47 +130,49 @@ class SqlitePortfolioManager(PortfolioManager):
                             lot_pnl=r["lot_pnl"],
                         )
                     )
+        self._original = {name: p.to_dict() for name, p in self.portfolios.items()}
         return self
 
-    # -- save -----------------------------------------------------------------
     def save(self) -> None:
-        """Persist the in-memory state for this user, atomically.
+        """Commit local changes only, checking the loaded ID and revision under a writer lock."""
+        current = {name: p.to_dict() for name, p in self.portfolios.items()}
+        changed = [name for name, state in current.items() if state != self._original.get(name)]
+        removed = self._original.keys() - current.keys()
+        if not changed and not removed:
+            return
 
-        Note on approach: we upsert every row for this user rather than tracking
-        a precise dirty-set. Reason — a sell mutates OLD buy rows too (FIFO draws
-        down their open_quantity), and a review edits an existing row, so "only
-        insert new transactions" would be wrong. Upserting a few hundred rows
-        inside one transaction takes single-digit milliseconds, and correctness
-        beats micro-optimisation here. If a journal ever got huge, THIS is the
-        method to make incremental — nothing else would change.
-        """
+        versions = self._versions.copy()
         with transaction(self.db_path) as conn:
-            existing = {
-                r["name"]: r["id"]
-                for r in conn.execute(
-                    "SELECT id, name FROM portfolios WHERE user_id = ?", (self.user_id,)
-                )
-            }
+            conn.execute("BEGIN IMMEDIATE")
+            for name in [*removed, *changed]:
+                row = conn.execute(
+                    "SELECT id, revision FROM portfolios WHERE user_id=? AND name=?",
+                    (self.user_id, name),
+                ).fetchone()
+                if (tuple(row) if row else None) != versions.get(name):
+                    raise PortfolioConflict(f"Strategy '{name}' changed in another session. Reload and retry.")
 
-            # strategies deleted in memory should disappear from the DB
-            for name, pid in existing.items():
-                if name not in self.portfolios:
-                    conn.execute("DELETE FROM portfolios WHERE id = ?", (pid,))
+            for name in removed:
+                pid, _ = versions.pop(name)
+                conn.execute("DELETE FROM portfolios WHERE id=?", (pid,))
 
-            for name, p in self.portfolios.items():
-                pid = existing.get(name)
-                if pid is None:
+            for name in changed:
+                p = self.portfolios[name]
+                if name not in versions:
                     cur = conn.execute(
                         "INSERT INTO portfolios (user_id, name, cash, starting_cash, created_at) "
                         "VALUES (?, ?, ?, ?, ?)",
                         (self.user_id, name, p.cash, p.starting_cash, _now()),
                     )
                     pid = cur.lastrowid
+                    versions[name] = (pid, 0)
                 else:
+                    pid, revision = versions[name]
                     conn.execute(
-                        "UPDATE portfolios SET cash = ?, starting_cash = ? WHERE id = ?",
+                        "UPDATE portfolios SET cash=?, starting_cash=?, revision=revision+1 WHERE id=?",
                         (p.cash, p.starting_cash, pid),
                     )
+                    versions[name] = (pid, revision + 1)
 
                 # holdings: small and fully replaced (a sold-out symbol must go)
                 conn.execute("DELETE FROM holdings WHERE portfolio_id = ?", (pid,))
@@ -214,6 +224,9 @@ class SqlitePortfolioManager(PortfolioManager):
                                 for i, lot in enumerate(t.closed_lots)
                             ],
                         )
+
+        self._versions = versions
+        self._original = current
 
 
 # --- journal analytics in SQL ------------------------------------------------
@@ -789,6 +802,13 @@ class BandStudyRepository:
         """`result` is a backtest.BandStudyResult. Writes every touch plus the
         aggregate summary, in one transaction."""
         summary = result.summary()
+        coverage = {
+            "dates": result.date_status,
+            "missing_symbol_dates": result.missing_symbol_dates,
+            "short_windows": result.short_windows,
+        }
+        if result.amfi_warning:
+            coverage["amfi_warning"] = result.amfi_warning
         with transaction(self.db_path) as conn:
             conn.executemany(
                 """INSERT INTO band_touches
@@ -811,12 +831,14 @@ class BandStudyRepository:
             )
             conn.execute(
                 """UPDATE band_study_runs
-                   SET status='done', finished_at=?, universe_count=?, total_touches=?,
+                   SET status=?, coverage=?, finished_at=?, universe_count=?, total_touches=?,
                        with_day2=?, up_count=?, down_count=?, up_pct=?, down_pct=?,
                        avg_day2_pct_up=?, avg_day2_pct_down=?, missing_count=?, missing_symbols=?,
                        per_day=?, per_before_day=?
                    WHERE id=?""",
                 (
+                    result.completion_status,
+                    json.dumps(coverage) if result.date_status or result.amfi_warning else None,
                     _now(), result.universe_count, summary.total_touches, summary.with_day2,
                     summary.up_count, summary.down_count, summary.up_pct, summary.down_pct,
                     summary.avg_day2_pct_up, summary.avg_day2_pct_down,
@@ -841,15 +863,24 @@ class BandStudyRepository:
             touches = conn.execute(
                 "SELECT * FROM band_touches WHERE run_id=? ORDER BY date, symbol", (run_id,)
             ).fetchall()
+        amfi = load_amfi_dataset()
         shaped_touches = [
             dict(t) | {
                 "corporate_action_suspected": bool(t["corporate_action_suspected"]),
                 "follow_days": json.loads(t["follow_days"] or "[]"),
                 "before_days": json.loads(t["before_days"] or "[]"),
+                "amfi_rank": amfi.rank(t["symbol"], t["date"]),
             }
             for t in touches
         ]
-        return {"run": self._run_summary(run), "touches": shaped_touches}
+        buckets = {"Large Cap": "large", "Mid Cap": "mid", "Small Cap": "small"}
+        caps = {
+            f"{t['symbol']}|{t['date']}": buckets.get(amfi.classification(t["symbol"], t["date"]), "unknown")
+            for t in touches
+        }
+        summary = self._run_summary(run)
+        summary["amfi_warning"] = amfi.warning_for_dates(t["date"] for t in touches)
+        return {"run": summary, "touches": shaped_touches, "caps": caps}
 
     def list_runs(self, limit: int = 20) -> list[dict]:
         with transaction(self.db_path) as conn:
@@ -873,6 +904,7 @@ class BandStudyRepository:
             "before_days": run["before_days"],
             "per_before_day": json.loads(run["per_before_day"] or "[]"),
             "status": run["status"],
+            "coverage": json.loads(run["coverage"]) if run["coverage"] else None,
             "started_at": run["started_at"],
             "finished_at": run["finished_at"],
             "universe_count": run["universe_count"],

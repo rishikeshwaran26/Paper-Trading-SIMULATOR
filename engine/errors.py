@@ -18,5 +18,9 @@ class InvalidTrade(TradingError):
     """Bad inputs: non-positive quantity/price, confidence out of range, etc."""
 
 
+class PortfolioConflict(TradingError):
+    """The strategy changed since this manager loaded it."""
+
+
 class StorageError(Exception):
     """Raised when the JSON store cannot be read or is corrupt."""

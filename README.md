@@ -66,6 +66,16 @@ automatically). The CLI and the web app read and write the **same** database —
 one source of truth, two frontends. If you have data from the earlier JSON-file
 era, `python -m engine.migrate` imports it (originals are left untouched).
 
+## Historical AMFI data
+
+Place verified AMFI half-year workbooks in `data/amfi/` and run the following from the project root after installing the Python requirements.
+
+```bash
+python -m scripts.normalize_amfi
+```
+
+The command builds `data/amfi_historical.csv` from local workbooks. For example, the report ending 30 June 2026 supplies classifications and ranks for 1 July through 31 December 2026 under the project's half-year convention. The workbook's reporting date does not establish its actual publication timestamp. A historical row displays the original NSE symbol with `(-)` when its period or verified rank is unavailable. Price studies can still finish when the enrichment file is missing.
+
 ## Layout
 
 | File | What it holds |

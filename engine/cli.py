@@ -18,7 +18,7 @@ import os
 
 from . import journal
 from .db import init_db
-from .errors import StorageError, TradingError
+from .errors import PortfolioConflict, StorageError, TradingError
 from .manager import DEFAULT_STARTING_CASH
 from .models import BUY, SELL
 from .prices import ManualPriceSource
@@ -168,7 +168,13 @@ class TradingCLI:
 
     # -- helpers --------------------------------------------------------------
     def _save(self) -> None:
-        self.manager.save()
+        try:
+            self.manager.save()
+        except PortfolioConflict:
+            self.manager.load()
+            if self.current not in self.manager.portfolios:
+                self.current = None
+            raise
 
     def _require_current(self):
         if not self.current:

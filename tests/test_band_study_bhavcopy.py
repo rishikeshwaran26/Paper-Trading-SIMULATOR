@@ -175,6 +175,10 @@ def client(tmp_path):
         "2026-01-05": [_row("XSTOCK", 100, 119.5, 99, 115, 100)],
         "2026-01-06": [_row("XSTOCK", 115, 116, 108, 109, 115)],
     }
+    # The default requests five follow-up sessions; this successful-run fixture
+    # must supply all five now that truncated coverage is reported explicitly.
+    for day in ("2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12"):
+        days[day] = [_row("XSTOCK", 109, 110, 108, 109, 109)]
     app.config["BHAVCOPY_DATA"] = FakeBhav(days)
     app.config["BACKTEST_DATA"] = None  # cross-check is optional; prove the study runs without it
     c = app.test_client()

@@ -7,7 +7,9 @@ import { Loading, ErrorBanner } from "../components/Status.jsx";
 
 // Each range picks its own candle size — a year of 5-minute candles would be
 // unreadable, and a single day of daily candles is one bar.
+const EVENT_MINUTE = { key: "Event · 1 min", period: "1d", interval: "1m" };
 const RANGES = [
+  { key: "Latest · 1 min", period: "1d", interval: "1m" },
   { key: "1D", period: "1d", interval: "5m" },
   { key: "5D", period: "5d", interval: "15m" },
   { key: "1M", period: "1mo", interval: "1d" },
@@ -52,14 +54,15 @@ export default function StockChartPage() {
   const { symbol } = useParams();
   const [params] = useSearchParams();
   const touchDate = params.get("date"); // set when opened from a backtest touch row
-  const [range, setRange] = useState(RANGES.find((r) => r.key === "1Y"));
+  const [range, setRange] = useState(touchDate ? EVENT_MINUTE : RANGES.find((r) => r.key === "1Y"));
   const [hovered, setHovered] = useState(null);
   const [pinned, setPinned] = useState(null);
   const containerRef = useRef(null);
 
+  const sessionDate = range === EVENT_MINUTE ? touchDate : null;
   const { data, loading, error, reload } = useApi(
-    () => api.priceHistory(symbol, range.period, range.interval),
-    [symbol, range.period, range.interval]
+    () => api.priceHistory(symbol, range.period, range.interval, sessionDate),
+    [symbol, range.period, range.interval, sessionDate]
   );
   const candles = data?.candles ?? [];
 
@@ -155,7 +158,7 @@ export default function StockChartPage() {
         </span>
         <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <span className="seg small-seg">
-            {RANGES.map((r) => (
+            {(touchDate ? [EVENT_MINUTE, ...RANGES] : RANGES).map((r) => (
               <button key={r.key} type="button" className={range.key === r.key ? "on" : ""} onClick={() => setRange(r)}>
                 {r.key}
               </button>
@@ -194,7 +197,7 @@ export default function StockChartPage() {
               </>
             ) : (
               <span className="muted">
-                {candles.length} candles over {range.key} ·{" "}
+                {candles.length} candles · {range.interval === "1m" ? candles[0].date.slice(0, 10) + " · 1 min IST" : range.key} ·{" "}
                 {rangePct != null && (
                   <span className={rangePct >= 0 ? "pos" : "neg"}>
                     {rangePct >= 0 ? "+" : ""}{rangePct.toFixed(2)}%

@@ -35,6 +35,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Callable, Optional, Protocol
 
+from .amfi_historical import load_amfi_dataset
+from .bhavcopy import BhavcopyUnavailable
 from .indicators import rsi as _rsi
 
 DEFAULT_THRESHOLD_PCT = 20.0
@@ -448,6 +450,7 @@ class BandTouch:
     # corporate action (a mechanical price cut), not a real market move. See
     # cross_check_corporate_actions().
     corporate_action_suspected: bool = False
+    market_cap_classification: Optional[str] = None
 
     # --- day-2 accessors -----------------------------------------------------
     # Day 2 is just follow_days[0]. Exposed as properties (not stored twice) so
@@ -523,6 +526,7 @@ class BandTouch:
             "day2_open_close_pct": self.day2_open_close_pct,
             "has_day2": self.has_day2,
             "corporate_action_suspected": self.corporate_action_suspected,
+            "market_cap_classification": self.market_cap_classification,
         }
 
 
@@ -613,6 +617,18 @@ class BandStudyResult:
     missing_symbols: list[str] = field(default_factory=list)  # couldn't be fetched even after retry
     follow_days: int = DEFAULT_FOLLOW_DAYS
     before_days: int = DEFAULT_BEFORE_DAYS
+
+    amfi_warning: Optional[str] = None
+    date_status: dict[str, str] = field(default_factory=dict)
+    missing_symbol_dates: dict[str, list[str]] = field(default_factory=dict)
+    short_windows: list[str] = field(default_factory=list)
+
+    @property
+    def completion_status(self) -> str:
+        if (self.short_windows or self.missing_symbol_dates or
+                any(s in ("DOWNLOAD_FAILED", "DATA_INVALID") for s in self.date_status.values())):
+            return "incomplete"
+        return "done"
 
     def summary(self) -> BandStudySummary:
         return _summarize_band_touches(self.touches, self.follow_days, self.before_days)
@@ -742,6 +758,13 @@ def _build_before_days(touch_close: float, prev_bars: list[dict], limit: int) ->
     return out
 
 
+def _enrich_amfi(touches: list[BandTouch]) -> Optional[str]:
+    dataset = load_amfi_dataset()
+    for touch in touches:
+        touch.market_cap_classification = dataset.classification(touch.symbol, touch.date)
+    return dataset.warning_for_dates(t.date for t in touches)
+
+
 def scan_band_touches(
     rows: list[dict],
     data: BacktestData,
@@ -792,6 +815,7 @@ def scan_band_touches(
             progress(done, total, f"Scanned {done}/{total} stocks for {start_date.isoformat()}–{end_date.isoformat()}")
 
     return BandStudyResult(
+        amfi_warning=_enrich_amfi(touches),
         start_date=start_date.isoformat(),
         end_date=end_date.isoformat(),
         band_low=band_low,
@@ -915,46 +939,51 @@ def scan_band_touches_bhavcopy(
     touches: list[BandTouch] = []
     day_cache: dict[str, dict[str, dict]] = {}  # date iso -> {symbol: row}, populated as we walk
 
+    date_status: dict[str, str] = {}
+    missing_symbols: set[str] = set()
+    symbol_gaps: dict[str, set[str]] = {}
+    short_windows: list[str] = []
+
     def day_rows(d: date) -> dict[str, dict]:
         key = d.isoformat()
         if key not in day_cache:
-            day_cache[key] = {r["symbol"]: r for r in bhav.full_day(d)}
+            try:
+                records = bhav.full_day(d)
+                date_status[key] = "SUCCESS" if records else "NON_TRADING_DAY"
+            except BhavcopyUnavailable as exc:
+                records = []
+                date_status[key] = exc.status
+            day_cache[key] = {r["symbol"]: r for r in records}
         return day_cache[key]
 
-    def next_trading_days(after: date, n: int) -> list[tuple[date, dict[str, dict]]]:
-        """The next `n` actual TRADING days after `after`, skipping weekends and
-        holidays (which bhavcopy reports as empty — see engine.bhavcopy).
-
-        Deliberately walks past end_date: a touch on the last day of the range
-        still needs its follow-up days, which fall in the following month.
-        Capped by a generous calendar-day budget so a long market closure can
-        never turn this into an unbounded walk.
-        """
-        found: list[tuple[date, dict[str, dict]]] = []
-        budget = int(n * 1.6) + 10  # calendar days that comfortably contain n trading days
+    def trading_window(anchor: date, count: int, step: int) -> list[tuple[date, dict]]:
+        found = []
+        if not count:
+            return found
+        budget = int(count * 1.6) + 10
         for offset in range(1, budget + 1):
-            d = after + timedelta(days=offset)
-            rows_for_day = day_rows(d)
-            if rows_for_day:
-                found.append((d, rows_for_day))
-                if len(found) >= n:
-                    break
+            day = anchor + timedelta(days=step * offset)
+            records = day_rows(day)
+            if date_status[day.isoformat()] == "NON_TRADING_DAY":
+                continue
+            # Include an unresolved date as a barrier. Each affected symbol
+            # stops at that exact date, keeping all earlier valid offsets.
+            found.append((day, records))
+            if not records or len(found) == count:
+                return found
+        direction_label = "after" if step > 0 else "before"
+        short_windows.append(f"{anchor}: found {len(found)} of {count} sessions {direction_label} touch")
         return found
 
-    def prev_trading_days(before: date, n: int) -> list[tuple[date, dict[str, dict]]]:
-        """The previous `n` actual TRADING days before `before`, nearest first,
-        skipping weekends and holidays — the mirror image of
-        next_trading_days(), used to build the ramp-in to a touch."""
-        found: list[tuple[date, dict[str, dict]]] = []
-        budget = int(n * 1.6) + 10
-        for offset in range(1, budget + 1):
-            d = before - timedelta(days=offset)
-            rows_for_day = day_rows(d)
-            if rows_for_day:
-                found.append((d, rows_for_day))
-                if len(found) >= n:
-                    break
-        return found
+    def symbol_window(sym: str, days: list[tuple[date, dict]]) -> list[dict]:
+        bars = []
+        for day, records in days:
+            if sym not in records:
+                missing_symbols.add(sym)
+                symbol_gaps.setdefault(day.isoformat(), set()).add(sym)
+                break
+            bars.append({**records[sym], "date": day.isoformat()})
+        return bars
 
     d = start_date
     day_num = 0
@@ -964,6 +993,8 @@ def scan_band_touches_bhavcopy(
         if progress:
             progress(day_num, total_days, f"Scanned {d.isoformat()} ({day_num}/{total_days} days)")
         if not rows_today:
+            if date_status[d.isoformat()] != "NON_TRADING_DAY":
+                missing_symbols.update(name_of)  # known universe lacks data on this scan date
             d += timedelta(days=1)
             continue
 
@@ -991,26 +1022,11 @@ def scan_band_touches_bhavcopy(
             close_pct = round((close - prev_close) / prev_close * 100, 2)
 
             if forward is None:
-                forward = next_trading_days(d, follow_days)
-            # Pull this symbol's bar out of each forward trading day. A symbol
-            # missing from a day's file (suspended, delisted) ends its window
-            # there rather than silently shifting later days into wrong offsets.
-            next_bars: list[dict] = []
-            for fd, frows in forward:
-                frow = frows.get(sym)
-                if not frow:
-                    break
-                next_bars.append({**frow, "date": fd.isoformat()})
-
-            prev_bars: list[dict] = []
-            if before_days > 0:
-                if backward is None:
-                    backward = prev_trading_days(d, before_days)
-                for pd, prows in backward:
-                    prow = prows.get(sym)
-                    if not prow:
-                        break  # same reasoning as forward: stop rather than shift offsets
-                    prev_bars.append({**prow, "date": pd.isoformat()})
+                forward = trading_window(d, follow_days, 1)
+            if backward is None:
+                backward = trading_window(d, before_days, -1)
+            next_bars = symbol_window(sym, forward)
+            prev_bars = symbol_window(sym, backward)
 
             touches.append(
                 BandTouch(
@@ -1027,9 +1043,12 @@ def scan_band_touches_bhavcopy(
         cross_check_corporate_actions(touches, yf_data)
 
     return BandStudyResult(
+        amfi_warning=_enrich_amfi(touches),
         start_date=start_date.isoformat(), end_date=end_date.isoformat(),
         band_low=band_low, band_high=band_high, direction=direction,
-        universe_count=len(rows), touches=touches, missing_symbols=[],
+        universe_count=len(rows), touches=touches, missing_symbols=sorted(missing_symbols),
+        date_status=date_status, short_windows=short_windows,
+        missing_symbol_dates={day: sorted(symbols) for day, symbols in symbol_gaps.items()},
         follow_days=follow_days, before_days=before_days,
     )
 

@@ -38,6 +38,7 @@ from engine.errors import (
     InsufficientHoldings,
     InvalidTrade,
     StorageError,
+    PortfolioConflict,
 )
 
 
@@ -63,6 +64,10 @@ def register_error_handlers(app: Flask) -> None:
 
     # Business-rule violations from the engine: well-formed request, but the
     # current state won't allow it -> 409 Conflict.
+    @app.errorhandler(PortfolioConflict)
+    def _handle_conflict(e):
+        return _envelope("PortfolioConflict", str(e), 409)
+
     @app.errorhandler(InsufficientFunds)
     def _handle_funds(e):
         return _envelope("InsufficientFunds", str(e), 409)

@@ -1,0 +1,19 @@
+.short-study h3 { font-size: 15px; margin: 20px 0 8px; }
+.short-heading, .short-controls, .short-replay-session { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.short-heading { justify-content:space-between; }
+.short-heading h2, .short-rule h3 { margin:0; }
+.short-rule { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:14px; padding:14px 0; margin:12px 0; border-top:1px solid var(--line); }
+.short-rule p { width:100%; margin:0; }
+.short-rule h3 { font-weight:500; color:var(--muted); }
+.short-study .summary-row { gap:8px; }
+.short-study p { max-width:90ch; }
+.short-study .table th { white-space:nowrap; }
+.short-details { padding:12px 0; border-top:1px solid var(--line); }
+.short-details summary,.short-study td summary { cursor:pointer; }
+.short-details summary { font-weight:600; }
+.short-controls { margin:12px 0; }
+.short-controls label { display:inline-flex; align-items:center; gap:6px; }
+.short-session { border-top:1px solid var(--line); padding-top:8px; }
+.short-session h4 { margin:6px 0; font-size:17px; }
+.short-replay-chart { height:320px; min-width:0; }
+.short-replay-session { font-variant-numeric:tabular-nums; padding:5px 0; }

@@ -28,7 +28,8 @@ ChainedPriceSource exists: try NSE, fall back to Yahoo, fall back to last-known.
 from __future__ import annotations
 
 import time
-from datetime import datetime, time as dtime, timedelta, timezone
+import math
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from typing import Protocol
 
 # NSE trades 09:15–15:30 IST, Monday to Friday.
@@ -159,19 +160,33 @@ class YFinancePriceSource:
             return out
         return out
 
-    def get_history(self, symbol: str, period: str = "1mo", interval: str = "1d") -> list[dict]:
+    def get_history(self, symbol: str, period: str = "1mo", interval: str = "1d", session_date: date | None = None) -> list[dict]:
         """OHLC history for charts: [{date, open, high, low, close, volume}]."""
         import yfinance as yf
 
         try:
-            hist = yf.Ticker(self._ticker(symbol)).history(period=period, interval=interval)
+            options = {"period": period} if session_date is None else {
+                "start": session_date.isoformat(), "end": (session_date + timedelta(days=1)).isoformat()
+            }
+            if interval == "1m":
+                options.update(auto_adjust=False, prepost=False)
+            hist = yf.Ticker(self._ticker(symbol)).history(interval=interval, **options)
         except Exception:
             return []
         if hist is None or hist.empty:
             return []
+        if interval == "1m":
+            if hist.index.tz is None:
+                return []  # unverifiable exchange timestamps
+            hist = hist.tz_convert(IST).sort_index()
+            hist = hist[~hist.index.duplicated(keep=False)]
+            day = session_date or hist.index[-1].date()
+            hist = hist[hist.index.date == day]
         rows = []
         for idx, row in hist.iterrows():
             try:
+                if interval == "1m" and not all(math.isfinite(float(row[k])) for k in ("Open", "High", "Low", "Close", "Volume")):
+                    continue
                 rows.append(
                     {
                         "date": idx.strftime("%Y-%m-%d %H:%M" if interval.endswith(("m", "h")) else "%Y-%m-%d"),
@@ -268,12 +283,12 @@ class ChainedPriceSource:
             remaining = [s for s in remaining if s not in out]
         return out
 
-    def get_history(self, symbol: str, period: str = "1mo", interval: str = "1d") -> list[dict]:
+    def get_history(self, symbol: str, period: str = "1mo", interval: str = "1d", session_date: date | None = None) -> list[dict]:
         for src in self.sources:
             fn = getattr(src, "get_history", None)
             if not fn:
                 continue
-            rows = fn(symbol, period, interval)
+            rows = fn(symbol, period, interval, session_date=session_date) if session_date else fn(symbol, period, interval)
             if rows:
                 return rows
         return []
@@ -323,9 +338,11 @@ class CachedPriceSource:
                 out[s] = p
         return out
 
-    def get_history(self, symbol: str, period: str = "1mo", interval: str = "1d") -> list[dict]:
+    def get_history(self, symbol: str, period: str = "1mo", interval: str = "1d", session_date: date | None = None) -> list[dict]:
         fn = getattr(self.source, "get_history", None)
-        return fn(symbol, period, interval) if fn else []
+        if not fn:
+            return []
+        return fn(symbol, period, interval, session_date=session_date) if session_date else fn(symbol, period, interval)
 
     def get_prev_closes(self, symbols: list[str]) -> dict[str, float]:
         """Cached much longer than live prices (10 min) — a previous close only

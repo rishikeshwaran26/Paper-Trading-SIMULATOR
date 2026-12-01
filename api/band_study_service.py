@@ -149,7 +149,15 @@ class BandStudyService:
             if result.missing_symbols:
                 # Never silent: a run's coverage is only as good as its data.
                 message += f" ({len(result.missing_symbols)} symbols could not be fetched)"
-            self._set(status="done", percent=100, message=message, finished_at=datetime.now(IST).isoformat())
+            if result.completion_status == "incomplete":
+                gaps = [day for day, status in result.date_status.items()
+                        if status in ("DATA_INVALID", "DOWNLOAD_FAILED")]
+                message = "Incomplete coverage. " + message
+                if gaps:
+                    message += " Unresolved dates: " + ", ".join(sorted(gaps))
+            if result.amfi_warning:
+                message += " " + result.amfi_warning
+            self._set(status=result.completion_status, percent=100, message=message, finished_at=datetime.now(IST).isoformat())
         except Exception as e:  # a run blowing up must not kill the thread silently
             if run_id is not None:
                 try:
