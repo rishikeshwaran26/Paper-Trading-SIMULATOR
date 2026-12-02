@@ -165,6 +165,7 @@ def create_app(
                     "POST   /patterns",
                     "GET    /patterns",
                     "GET    /report/coverage",
+                    "GET    /analysis/top-gainers",
                     "GET    /report/asset-universe",
                     "GET    /report/market-cap",
                 ],

@@ -27,6 +27,7 @@ export default function Layout({ children, user, onLogout }) {
             <NavLink to="/" end>Dashboard</NavLink>
             <NavLink to="/watchlist">Watchlist</NavLink>
             <NavLink to="/backtest">Backtest</NavLink>
+            <NavLink to="/analysis/top-gainers">Analysis</NavLink>
             <NavLink to="/gap-study">Gap Study</NavLink>
             <NavLink to="/patterns">Pattern Library</NavLink>
             <NavLink to="/report">Report</NavLink>

@@ -12,6 +12,7 @@ import GapStudy from "./pages/GapStudy.jsx";
 import StockChartPage from "./pages/StockChartPage.jsx";
 import PatternLibraryPage from "./pages/PatternLibraryPage.jsx";
 import ReportPage from "./pages/ReportPage.jsx";
+import TopGainersPage from "./pages/TopGainersPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import { api } from "./api.js";
 import { getToken, clearToken } from "./auth.js";
@@ -67,6 +68,7 @@ export default function App() {
           <Route path="/backtest/chart/:symbol" element={<StockChartPage />} />
           <Route path="/patterns" element={<PatternLibraryPage />} />
           <Route path="/report" element={<ReportPage />} />
+          <Route path="/analysis/top-gainers" element={<TopGainersPage />} />
         </Routes>
       </Layout>
     </BrowserRouter>

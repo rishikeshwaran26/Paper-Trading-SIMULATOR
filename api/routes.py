@@ -1097,6 +1097,23 @@ def report_coverage():
     return jsonify(coverage(current_app.config.get("DATA_ROOT", "data")))
 
 
+@bp.get("/analysis/top-gainers")
+@require_auth
+def analysis_top_gainers():
+    from datetime import date
+    from engine.top_gainers import analyze
+    try:
+        start = date.fromisoformat(request.args.get("start", ""))
+        end = date.fromisoformat(request.args.get("end", ""))
+        cap = request.args.get("cap", "all")
+        limit = int(request.args.get("limit", "25"))
+        minimum = int(request.args.get("min_trading_days", "1"))
+        return jsonify(analyze(current_app.config.get("DATA_ROOT", "data"), start, end,
+                               cap=cap, limit=limit, min_trading_days=minimum))
+    except (ValueError, OverflowError) as exc:
+        raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
+
+
 @bp.route("/report/asset-universe", methods=["GET", "POST"])
 @require_auth
 def report_asset_universe():

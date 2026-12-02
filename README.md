@@ -27,6 +27,12 @@ saved locally for offline viewing, with source links and the classification
 period displayed in the UI. Exchange coverage also shows NSE-listed, BSE-listed,
 dual-listed, NSE-only, and BSE-only unique-company counts.
 
+**Analysis → Top Percentage Gainers:** ranks NSE equity stocks by the percentage
+change from their first available close to their last available close in a
+selected year, month, or date range. The table displays those exact close prices
+and dates, trading-day counts, and supports market-cap, minimum-session, and top
+result filters. It reads locally cached NSE bhavcopy sessions.
+
 **About "real-time":** there is no free official real-time API for NSE.
 `nsepython` gives real-time quotes when NSE doesn't block your IP (home
 connections in India usually work); Yahoo Finance is the always-working
