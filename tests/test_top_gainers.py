@@ -26,7 +26,7 @@ def test_top_gainers_use_first_and_last_available_closes_and_rank_by_change(tmp_
         {"SYMBOL": "BBB", "SERIES": "EQ", "CLOSE_PRICE": 100, "HIGH_PRICE": 110, "LOW_PRICE": 90},
     ])
 
-    result = analyze(str(tmp_path), date(2025, 1, 1), date(2025, 12, 31), min_trading_days=2)
+    result = analyze(str(tmp_path), date(2025, 1, 1), date(2025, 12, 31))
 
     assert result["eligible"] == 2
     assert result["rows"][0]["symbol"] == "BBB"
@@ -36,10 +36,3 @@ def test_top_gainers_use_first_and_last_available_closes_and_rank_by_change(tmp_
     assert result["rows"][1]["change_pct"] == 50
 
 
-def test_minimum_trading_days_filters_symbols(tmp_path):
-    cache = tmp_path / "bhavcopy_cache"
-    cache.mkdir()
-    write_day(cache, "2025-01-02", [{"SYMBOL": "AAA", "SERIES": "EQ", "CLOSE_PRICE": 100, "HIGH_PRICE": 110, "LOW_PRICE": 90}])
-    result = analyze(str(tmp_path), date(2025, 1, 1), date(2025, 12, 31), min_trading_days=2)
-    assert result["eligible"] == 0
-    assert result["rows"] == []

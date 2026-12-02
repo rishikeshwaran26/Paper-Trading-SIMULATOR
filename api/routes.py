@@ -1107,9 +1107,8 @@ def analysis_top_gainers():
         end = date.fromisoformat(request.args.get("end", ""))
         cap = request.args.get("cap", "all")
         limit = int(request.args.get("limit", "25"))
-        minimum = int(request.args.get("min_trading_days", "1"))
         return jsonify(analyze(current_app.config.get("DATA_ROOT", "data"), start, end,
-                               cap=cap, limit=limit, min_trading_days=minimum))
+                               cap=cap, limit=limit))
     except (ValueError, OverflowError) as exc:
         raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
 

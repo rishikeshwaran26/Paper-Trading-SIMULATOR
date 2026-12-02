@@ -15,7 +15,6 @@ export default function TopGainersPage() {
   const [end, setEnd] = useState(`${currentYear - 1}-12-31`);
   const [cap, setCap] = useState("all");
   const [limit, setLimit] = useState(25);
-  const [minimum, setMinimum] = useState(100);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +32,7 @@ export default function TopGainersPage() {
     event.preventDefault(); setBusy(true); setError(null); setResult(null);
     const [from, through] = dates();
     try {
-      setResult(await api.topGainers({start: from, end: through, cap, limit, min_trading_days: minimum}));
+      setResult(await api.topGainers({start: from, end: through, cap, limit}));
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -47,7 +46,6 @@ export default function TopGainersPage() {
       {period === "month" && <label>Month<select value={month} onChange={e => setMonth(e.target.value)}>{Array.from({length: 12}, (_, i) => <option key={i + 1} value={i + 1}>{new Intl.DateTimeFormat("en", {month: "long"}).format(new Date(2020, i, 1))}</option>)}</select></label>}
       {period === "range" && <><label>Start date<input type="date" value={start} onChange={e => setStart(e.target.value)} required /></label><label>End date<input type="date" value={end} onChange={e => setEnd(e.target.value)} required /></label></>}
       <label>Market cap<select value={cap} onChange={e => setCap(e.target.value)}><option value="all">All</option><option value="large">Large</option><option value="mid">Mid</option><option value="small">Small</option></select></label>
-      <label>Minimum trading days<input type="number" min="1" max="1000" value={minimum} onChange={e => setMinimum(e.target.value)} required /></label>
       <label>Top results<select value={limit} onChange={e => setLimit(e.target.value)}>{[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
       <button className="primary" type="submit" disabled={busy}>{busy ? "Calculating…" : "Show gainers"}</button>
     </form>

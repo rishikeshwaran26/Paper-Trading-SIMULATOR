@@ -41,15 +41,13 @@ def _read_prices(path: Path) -> dict[str, dict[str, float]]:
 
 
 def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int = 25,
-            min_trading_days: int = 1) -> dict:
+            ) -> dict:
     if start > end:
         raise ValueError("Start date must be on or before end date")
     if cap not in {"all", "large", "mid", "small"}:
         raise ValueError("Cap must be all, large, mid, or small")
     if not 1 <= limit <= 500:
         raise ValueError("Result limit must be between 1 and 500")
-    if not 1 <= min_trading_days <= 1000:
-        raise ValueError("Minimum trading days must be between 1 and 1000")
 
     cache = Path(root) / "bhavcopy_cache"
     days = _trading_days(start, end, cache)
@@ -66,8 +64,6 @@ def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int =
     amfi = load_amfi_dataset().records
     rows = []
     for symbol, observations in by_symbol.items():
-        if len(observations) < min_trading_days:
-            continue
         first_day, first = observations[0]
         last_day, last = observations[-1]
         if first["close"] <= 0:
