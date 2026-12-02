@@ -36,7 +36,9 @@ It reads locally cached NSE bhavcopy sessions.
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart
 shows percentage change on a common scale within the panel. Select a bar to
-open that stock's candlestick chart.
+open that stock's candlestick chart. The month-to-date card compares the first
+available in-month close with the previous cached session close, so a month
+with only one session still shows that session's real movement instead of 0%.
 
 **About "real-time":** there is no free official real-time API for NSE.
 `nsepython` gives real-time quotes when NSE doesn't block your IP (home
