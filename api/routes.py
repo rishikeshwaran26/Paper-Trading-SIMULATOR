@@ -1101,14 +1101,20 @@ def report_coverage():
 @require_auth
 def analysis_top_gainers():
     from datetime import date
-    from engine.top_gainers import analyze
+    from engine.top_gainers import analyze, overall_range
     try:
-        start = date.fromisoformat(request.args.get("start", ""))
-        end = date.fromisoformat(request.args.get("end", ""))
+        root = current_app.config.get("DATA_ROOT", "data")
+        if request.args.get("period") == "overall":
+            boundaries = overall_range(root)
+            if not boundaries:
+                raise ValueError("No cached NSE sessions are available")
+            start, end = boundaries
+        else:
+            start = date.fromisoformat(request.args.get("start", ""))
+            end = date.fromisoformat(request.args.get("end", ""))
         cap = request.args.get("cap", "all")
         limit = int(request.args.get("limit", "25"))
-        return jsonify(analyze(current_app.config.get("DATA_ROOT", "data"), start, end,
-                               cap=cap, limit=limit))
+        return jsonify(analyze(root, start, end, cap=cap, limit=limit))
     except (ValueError, OverflowError) as exc:
         raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
 

@@ -42,14 +42,14 @@ def _read_prices(path: Path) -> dict[str, dict[str, float]]:
 
 def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int = 25,
             ) -> dict:
-    if start > end:
-        raise ValueError("Start date must be on or before end date")
     if cap not in {"all", "large", "mid", "small"}:
         raise ValueError("Cap must be all, large, mid, or small")
     if not 1 <= limit <= 500:
         raise ValueError("Result limit must be between 1 and 500")
 
     cache = Path(root) / "bhavcopy_cache"
+    if start > end:
+        raise ValueError("Start date must be on or before end date")
     days = _trading_days(start, end, cache)
     by_symbol: dict[str, list[tuple[date, dict[str, float]]]] = {}
     for day in days:
@@ -88,3 +88,8 @@ def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int =
         row["rank"] = rank
     return {"start": start.isoformat(), "end": end.isoformat(), "sessions": len(days),
             "eligible": len(rows), "rows": rows[:limit], "source": "Local NSE bhavcopy cache"}
+
+
+def overall_range(root: str) -> tuple[date, date] | None:
+    days = _trading_days(date.min, date.max, Path(root) / "bhavcopy_cache")
+    return (days[0], days[-1]) if days else None

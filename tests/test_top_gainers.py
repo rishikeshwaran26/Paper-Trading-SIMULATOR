@@ -2,7 +2,7 @@ import csv
 
 from datetime import date
 
-from engine.top_gainers import analyze
+from engine.top_gainers import analyze, overall_range
 
 
 def write_day(folder, day, rows):
@@ -34,5 +34,13 @@ def test_top_gainers_use_first_and_last_available_closes_and_rank_by_change(tmp_
     assert result["rows"][0]["end_close"] == 100
     assert result["rows"][0]["change_pct"] == 100
     assert result["rows"][1]["change_pct"] == 50
+
+
+def test_overall_range_uses_earliest_and_latest_cached_sessions(tmp_path):
+    cache = tmp_path / "bhavcopy_cache"
+    cache.mkdir()
+    write_day(cache, "2019-08-23", [])
+    write_day(cache, "2026-10-16", [])
+    assert overall_range(str(tmp_path)) == (date(2019, 8, 23), date(2026, 10, 16))
 
 

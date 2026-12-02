@@ -32,7 +32,8 @@ export default function TopGainersPage() {
     event.preventDefault(); setBusy(true); setError(null); setResult(null);
     const [from, through] = dates();
     try {
-      setResult(await api.topGainers({start: from, end: through, cap, limit}));
+      const params = period === "overall" ? {period, cap, limit} : {start: from, end: through, cap, limit};
+      setResult(await api.topGainers(params));
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   }
@@ -41,8 +42,8 @@ export default function TopGainersPage() {
     <h1>Top Percentage Gainers</h1>
     <p className="muted">NSE equities ranked by first available close to last available close in the selected period.</p>
     <form className="card top-gainers-filters" onSubmit={run}>
-      <label>Period<select value={period} onChange={e => setPeriod(e.target.value)}><option value="year">Year</option><option value="month">Month</option><option value="range">Date range</option></select></label>
-      {period !== "range" && <label>Year<input type="number" min="1990" max={currentYear} value={year} onChange={e => setYear(e.target.value)} required /></label>}
+      <label>Period<select value={period} onChange={e => setPeriod(e.target.value)}><option value="overall">Overall</option><option value="year">Year</option><option value="month">Month</option><option value="range">Date range</option></select></label>
+      {period !== "range" && period !== "overall" && <label>Year<input type="number" min="1990" max={currentYear} value={year} onChange={e => setYear(e.target.value)} required /></label>}
       {period === "month" && <label>Month<select value={month} onChange={e => setMonth(e.target.value)}>{Array.from({length: 12}, (_, i) => <option key={i + 1} value={i + 1}>{new Intl.DateTimeFormat("en", {month: "long"}).format(new Date(2020, i, 1))}</option>)}</select></label>}
       {period === "range" && <><label>Start date<input type="date" value={start} onChange={e => setStart(e.target.value)} required /></label><label>End date<input type="date" value={end} onChange={e => setEnd(e.target.value)} required /></label></>}
       <label>Market cap<select value={cap} onChange={e => setCap(e.target.value)}><option value="all">All</option><option value="large">Large</option><option value="mid">Mid</option><option value="small">Small</option></select></label>
