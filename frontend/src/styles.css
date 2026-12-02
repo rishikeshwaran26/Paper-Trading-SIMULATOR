@@ -771,6 +771,13 @@ a.small:hover { background: var(--panel-hover); }
   .drawer-pane { padding: 14px 14px 20px; }
 }
 
+.gap-hunter-analysis {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.gap-hunter-analysis h2 { font-size: 23px; }
+
 /* ShivTech shared visual system */
 :root {
   --bg: #f3f6fb; --bg-2: #fff; --panel: #fff; --panel-2: #edf2f8;

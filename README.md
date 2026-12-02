@@ -41,6 +41,12 @@ selected year, month, or date range. The table displays those exact close prices
 and dates, trading-day counts, and supports market-cap and top-result filters.
 It reads locally cached NSE bhavcopy sessions.
 
+**Analysis → Gap Hunter** ranks NSE EQ series by the nearest-rank 25th percentile
+of daily `(high − low) / low × 100` ranges. Ties use lower population standard
+deviation, then higher median, then symbol. Choose a month, year, date range or
+all cached history. The minimum valid session count starts at five and is
+adjustable. Coverage is relative to usable local sessions in the selected period.
+
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart
 shows percentage change on a common scale within the panel. Select a bar to

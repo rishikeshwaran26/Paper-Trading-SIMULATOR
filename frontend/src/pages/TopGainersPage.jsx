@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api.js";
 import { ErrorBanner } from "../components/Status.jsx";
+import GapHunter from "./GapHunter.jsx";
 
 const currentYear = new Date().getFullYear();
 const asDate = value => new Date(value + "T00:00:00");
@@ -58,5 +59,6 @@ export default function TopGainersPage() {
       </tbody></table></div> : <p className="muted">No stocks match these filters in the cached NSE data.</p>}
       <p className="muted top-gainers-footnote">Percentage change = (end close − start close) ÷ start close × 100. Dates use available NSE sessions in the local bhavcopy cache.</p>
     </section>}
+    <GapHunter />
   </div>;
 }

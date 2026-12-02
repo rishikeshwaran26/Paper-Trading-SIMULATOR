@@ -1121,6 +1121,29 @@ def analysis_top_gainers():
         raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
 
 
+@bp.get("/analysis/gap-hunter")
+@require_auth
+def analysis_gap_hunter():
+    from datetime import date
+    from engine.gap_hunter import analyze
+    from engine.top_gainers import overall_range
+
+    try:
+        root = current_app.config.get("DATA_ROOT", "data")
+        if request.args.get("period") == "overall":
+            bounds = overall_range(root)
+            if bounds is None:
+                raise ValueError("No cached NSE sessions are available")
+            start, end = bounds
+        else:
+            start = date.fromisoformat(request.args.get("start", ""))
+            end = date.fromisoformat(request.args.get("end", ""))
+        return jsonify(analyze(root, start, end, limit=int(request.args.get("limit", "25")),
+                               min_sessions=int(request.args.get("min_sessions", "5"))))
+    except ValueError as exc:
+        raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
+
+
 @bp.get("/analysis/latest-movers")
 @require_auth
 def analysis_latest_movers():
