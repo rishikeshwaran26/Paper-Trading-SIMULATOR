@@ -113,13 +113,15 @@ def overall_range(root: str) -> tuple[date, date] | None:
     return (days[0], days[-1]) if days else None
 
 
-def latest_movers(root: str) -> dict:
+def latest_movers(root: str, offset: int = 0) -> dict:
     cache = Path(root) / "bhavcopy_cache"
     days = _trading_days(date.min, date.max, cache)
     if not days:
         return {"date": None, "rows": []}
-    latest = days[-1]
-    previous = next((day for day in reversed(days[:-1]) if day < latest), None)
+    if offset < 0 or offset >= len(days):
+        return {"date": None, "rows": []}
+    latest = days[-1 - offset]
+    previous = next((day for day in reversed(days[:len(days) - 1 - offset]) if day < latest), None)
     if previous is None:
         return {"date": latest.isoformat(), "rows": []}
     try:

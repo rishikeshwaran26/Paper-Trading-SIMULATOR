@@ -1125,7 +1125,11 @@ def analysis_top_gainers():
 @require_auth
 def analysis_latest_movers():
     from engine.top_gainers import latest_movers
-    return jsonify(latest_movers(current_app.config.get("DATA_ROOT", "data")))
+    try:
+        offset = int(request.args.get("offset", "0"))
+    except ValueError as exc:
+        raise ApiError(400, "InvalidAnalysis", "Offset must be an integer") from exc
+    return jsonify(latest_movers(current_app.config.get("DATA_ROOT", "data"), offset=offset))
 
 
 @bp.route("/report/asset-universe", methods=["GET", "POST"])

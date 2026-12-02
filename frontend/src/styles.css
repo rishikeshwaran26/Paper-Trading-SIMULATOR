@@ -310,6 +310,9 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .mover-card-head .muted { font-size: 12px; }
 .mover-card-head > a { color: var(--muted); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .mover-card-head > a:hover { color: var(--text); }
+.mover-card-actions { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.mover-toggle { border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--text); padding: 6px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.mover-toggle:hover, .mover-toggle:focus-visible { border-color: var(--accent); background: var(--panel); outline: none; }
 .mover-chart { --plot-height: 164px; position: relative; padding: 28px 0 0 60px; }
 .mover-gridlines { position: absolute; top: 28px; left: 60px; right: 0; height: var(--plot-height); }
 .mover-gridlines > div { position: absolute; width: 100%; border-top: 1px dashed var(--line); }

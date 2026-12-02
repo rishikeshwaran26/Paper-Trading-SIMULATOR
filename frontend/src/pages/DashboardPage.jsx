@@ -2,33 +2,42 @@ import { useApi } from "../useApi.js";
 import { api } from "../api.js";
 import { ErrorBanner, Loading } from "../components/Status.jsx";
 import { Link } from "react-router-dom";
+import { useState } from "react";
 
 const percent = new Intl.NumberFormat("en-IN", {
   style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 2,
 });
 
 export default function DashboardPage() {
+  const [yearPrevious, setYearPrevious] = useState(false);
+  const [monthPrevious, setMonthPrevious] = useState(false);
+  const [sessionPrevious, setSessionPrevious] = useState(false);
   const today = new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Kolkata"}).format(new Date());
   const year = today.slice(0, 4);
-  const monthStart = `${today.slice(0, 7)}-01`;
-  const yearStart = `${year}-01-01`;
-  const yearly = useApi(() => api.topGainers({start: yearStart, end: today, limit: 5}), [yearStart, today], {refreshMs: 300_000});
-  const monthly = useApi(() => api.topGainers({start: monthStart, end: today, limit: 5, baseline: "previous"}), [monthStart, today], {refreshMs: 300_000});
-  const latest = useApi(() => api.latestMovers(), [], {refreshMs: 300_000});
+  const currentMonth = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+  const selectedMonth = new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - (monthPrevious ? 1 : 0), 1));
+  const monthStart = selectedMonth.toISOString().slice(0, 7) + "-01";
+  const monthEnd = new Date(Date.UTC(selectedMonth.getUTCFullYear(), selectedMonth.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  const selectedYear = Number(year) - (yearPrevious ? 1 : 0);
+  const yearStart = `${selectedYear}-01-01`;
+  const yearEnd = `${selectedYear}-12-31`;
+  const yearly = useApi(() => api.topGainers({start: yearStart, end: yearPrevious ? yearEnd : today, limit: 5}), [yearStart, yearEnd, yearPrevious, today], {refreshMs: 300_000});
+  const monthly = useApi(() => api.topGainers({start: monthStart, end: monthPrevious ? monthEnd : today, limit: 5, baseline: "previous"}), [monthStart, monthEnd, monthPrevious, today], {refreshMs: 300_000});
+  const latest = useApi(() => api.latestMovers({offset: sessionPrevious ? 1 : 0}), [sessionPrevious], {refreshMs: 300_000});
 
   return (
     <div className="page">
       <div className="dashboard-heading"><div><h1>Market movers</h1><p className="muted">Top NSE equity movements for the current year, month, and latest completed session.</p></div><Link className="dashboard-analysis-link" to="/analysis/top-gainers">Open full analysis <span aria-hidden="true">↗</span></Link></div>
       <div className="dashboard-charts">
-        <MoverChart title={`Top 5 · ${year}`} subtitle={`Year to date · data through ${yearly.data?.data_through || "—"}`} state={yearly} />
-        <MoverChart title="Top 5 · This month" subtitle={`Month to date · data through ${monthly.data?.data_through || "—"}`} state={monthly} />
-        <MoverChart title="Top 5 · Latest session" subtitle={`Latest completed NSE session · ${latest.data?.date || "—"}`} state={latest} daily />
+        <MoverChart title={`Top Five Yearly Analysis · ${selectedYear}`} subtitle={`Year to date · data through ${yearly.data?.data_through || "—"}`} state={yearly} toggleLabel={yearPrevious ? `Show ${year}` : `Show ${Number(year) - 1}`} onToggle={() => setYearPrevious(value => !value)} />
+        <MoverChart title={`Top Five Monthly Analysis · ${selectedMonth.toLocaleString("en-IN", {month: "long", year: "numeric", timeZone: "UTC"})}`} subtitle={`Month to date · data through ${monthly.data?.data_through || "—"}`} state={monthly} toggleLabel={monthPrevious ? "Show current month" : "Show previous month"} onToggle={() => setMonthPrevious(value => !value)} />
+        <MoverChart title={`Top 5 · ${sessionPrevious ? "Previous session" : "Latest session"}`} subtitle={`${sessionPrevious ? "Previous" : "Latest completed"} NSE session · ${latest.data?.date || "—"}`} state={latest} daily toggleLabel={sessionPrevious ? "Show latest session" : "Show previous session"} onToggle={() => setSessionPrevious(value => !value)} />
       </div>
     </div>
   );
 }
 
-function MoverChart({title, subtitle, state, daily = false}) {
+function MoverChart({title, subtitle, state, daily = false, toggleLabel, onToggle}) {
   const rows = state.data?.rows || [];
   const values = rows.map(row => row.change_pct);
   const magnitude = Math.max(1, ...values.map(Math.abs));
@@ -40,7 +49,7 @@ function MoverChart({title, subtitle, state, daily = false}) {
   const baseline = position(0);
   const ticks = Array.from({length: Math.round((upper - lower) / step) + 1}, (_, index) => lower + index * step);
   return <section className="card mover-card">
-    <div className="mover-card-head"><div><h2>{title}</h2><span className="muted">{subtitle}</span></div><Link to="/analysis/top-gainers" aria-label={`View ${title} analysis`}>View ↗</Link></div>
+    <div className="mover-card-head"><div><h2>{title}</h2><span className="muted">{subtitle}</span></div><div className="mover-card-actions">{onToggle && <button type="button" className="mover-toggle" onClick={onToggle}>{toggleLabel}</button>}<Link to="/analysis/top-gainers" aria-label={`View ${title} analysis`}>View ↗</Link></div></div>
     {state.loading && !state.data && <Loading label="Loading market data…" />}
     <ErrorBanner error={state.error} onRetry={state.reload} />
     {rows.length ? <div className="mover-chart" role="group" aria-label={`${title} percentage change`}>

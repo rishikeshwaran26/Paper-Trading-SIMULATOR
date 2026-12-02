@@ -67,7 +67,7 @@ const enc = encodeURIComponent;
 export const api = {
   reportCoverage: () => request("/report/coverage"),
   topGainers: params => request("/analysis/top-gainers?" + new URLSearchParams(params)),
-  latestMovers: () => request("/analysis/latest-movers"),
+  latestMovers: (params = {}) => request("/analysis/latest-movers?" + new URLSearchParams(params)),
   assetUniverse: () => request("/report/asset-universe"),
   refreshAssetUniverse: (force = false) => request("/report/asset-universe" + (force ? "?force=1" : ""), {method: "POST"}),
   marketCapReport: () => request("/report/market-cap"),
