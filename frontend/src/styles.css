@@ -279,6 +279,24 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .report-cap-card.cap-pending { border-top-color: #f59e0b; }
 .report-subheading { margin: 20px 0 8px; font-size: 1rem; }
 .report-source-links { flex-wrap: wrap; gap: 12px; }
+
+/* Top Percentage Gainers results */
+.top-gainers-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 18px; }
+.top-gainers-filters label { display: flex; flex: 1 1 145px; flex-direction: column; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.top-gainers-filters input, .top-gainers-filters select { width: 100%; min-height: 40px; }
+.top-gainers-results { padding: 0; overflow: hidden; }
+.top-gainers-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.top-gainers-table { width: 100%; min-width: 900px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.top-gainers-table th, .top-gainers-table td { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.top-gainers-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .045em; text-align: left; text-transform: uppercase; }
+.top-gainers-table th.num, .top-gainers-table td.num { text-align: right; }
+.top-gainers-table tbody tr:nth-child(even) { background: #fafafa; }
+.top-gainers-table tbody tr:hover { background: var(--panel-2); }
+.top-gainers-table tbody tr:last-child td { border-bottom: 0; }
+.top-gainers-table .gainer-rank { color: var(--muted); width: 62px; }
+.top-gainers-table .gainer-symbol { font-weight: 700; letter-spacing: .01em; }
+.top-gainers-table .gainer-change { color: var(--pos); font-weight: 700; }
+.top-gainers-footnote { margin: 0; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 12px; }
 .tag.age-tag   { background: #1a2a3a14; color: #475569; margin-left: 6px; font-weight: 600; font-size: 11px; }
 /* 52-week position: the one place a touch's context earns colour, so it reads
    at a glance next to the neutral cap badge. */
