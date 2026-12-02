@@ -1119,6 +1119,13 @@ def analysis_top_gainers():
         raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
 
 
+@bp.get("/analysis/latest-movers")
+@require_auth
+def analysis_latest_movers():
+    from engine.top_gainers import latest_movers
+    return jsonify(latest_movers(current_app.config.get("DATA_ROOT", "data")))
+
+
 @bp.route("/report/asset-universe", methods=["GET", "POST"])
 @require_auth
 def report_asset_universe():

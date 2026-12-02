@@ -52,12 +52,15 @@ def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int =
         raise ValueError("Start date must be on or before end date")
     days = _trading_days(start, end, cache)
     by_symbol: dict[str, list[tuple[date, dict[str, float]]]] = {}
+    data_through = None
     for day in days:
         path = cache / f"{day.isoformat()}.csv"
         try:
             daily = _read_prices(path)
         except (OSError, UnicodeError, csv.Error):
             continue
+        if daily:
+            data_through = day.isoformat()
         for symbol, prices in daily.items():
             by_symbol.setdefault(symbol, []).append((day, prices))
 
@@ -87,9 +90,34 @@ def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int =
     for rank, row in enumerate(rows[:limit], 1):
         row["rank"] = rank
     return {"start": start.isoformat(), "end": end.isoformat(), "sessions": len(days),
+            "data_through": data_through,
             "eligible": len(rows), "rows": rows[:limit], "source": "Local NSE bhavcopy cache"}
 
 
 def overall_range(root: str) -> tuple[date, date] | None:
     days = _trading_days(date.min, date.max, Path(root) / "bhavcopy_cache")
     return (days[0], days[-1]) if days else None
+
+
+def latest_movers(root: str) -> dict:
+    cache = Path(root) / "bhavcopy_cache"
+    days = _trading_days(date.min, date.max, cache)
+    if not days:
+        return {"date": None, "rows": []}
+    latest = days[-1]
+    previous = next((day for day in reversed(days[:-1]) if day < latest), None)
+    if previous is None:
+        return {"date": latest.isoformat(), "rows": []}
+    try:
+        previous_prices = _read_prices(cache / f"{previous.isoformat()}.csv")
+        latest_prices = _read_prices(cache / f"{latest.isoformat()}.csv")
+    except (OSError, UnicodeError, csv.Error):
+        return {"date": latest.isoformat(), "rows": []}
+    rows = []
+    for symbol, current in latest_prices.items():
+        prior = previous_prices.get(symbol)
+        if not prior or prior["close"] <= 0:
+            continue
+        rows.append({"symbol": symbol, "change_pct": (current["close"]-prior["close"])/prior["close"]*100})
+    rows.sort(key=lambda row: (-row["change_pct"], row["symbol"]))
+    return {"date": latest.isoformat(), "rows": rows[:5]}

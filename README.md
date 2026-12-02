@@ -33,6 +33,11 @@ selected year, month, or date range. The table displays those exact close prices
 and dates, trading-day counts, and supports market-cap and top-result filters.
 It reads locally cached NSE bhavcopy sessions.
 
+**Dashboard → Market Movers:** three interactive column charts show the top five
+NSE stocks for the current year, month, and latest cached session. Each chart
+shows percentage change on a common scale within the panel. Select a bar to
+open that stock's candlestick chart.
+
 **About "real-time":** there is no free official real-time API for NSE.
 `nsepython` gives real-time quotes when NSE doesn't block your IP (home
 connections in India usually work); Yahoo Finance is the always-working
