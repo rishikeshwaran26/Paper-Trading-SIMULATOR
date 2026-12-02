@@ -46,6 +46,7 @@ of daily `(high − low) / low × 100` ranges. Ties use lower population standar
 deviation, then higher median, then symbol. Choose a month, year, date range or
 all cached history. The minimum valid session count starts at five and is
 adjustable. Coverage is relative to usable local sessions in the selected period.
+Analysis tables use theme-aware row colors, and Gap Hunter highlights its primary ranking score.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

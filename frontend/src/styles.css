@@ -290,8 +290,9 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .top-gainers-table th, .top-gainers-table td { padding: 12px 14px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
 .top-gainers-table th { position: sticky; top: 0; z-index: 1; background: var(--panel-2); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .045em; text-align: left; text-transform: uppercase; }
 .top-gainers-table th.num, .top-gainers-table td.num { text-align: right; }
-.top-gainers-table tbody tr:nth-child(even) { background: #fafafa; }
-.top-gainers-table tbody tr:hover { background: var(--panel-2); }
+.top-gainers-table tbody tr { background: var(--panel); color: var(--text); }
+.top-gainers-table tbody tr:nth-child(even) { background: var(--panel-2); }
+.top-gainers-table tbody tr:hover { background: var(--panel-hover); }
 .top-gainers-table tbody tr:last-child td { border-bottom: 0; }
 .top-gainers-table .gainer-rank { color: var(--muted); width: 62px; }
 .top-gainers-table .gainer-symbol { font-weight: 700; letter-spacing: .01em; }
@@ -777,6 +778,12 @@ a.small:hover { background: var(--panel-hover); }
   border-top: 1px solid var(--line);
 }
 .gap-hunter-analysis h2 { font-size: 23px; }
+.gap-hunter-period { display: grid; gap: 3px; }
+.gap-hunter-period strong { font-size: 16px; }
+.gap-hunter-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.gap-hunter-meta span { white-space: nowrap; }
+.gap-hunter-score { color: var(--text); background: var(--accent-soft); border-radius: 6px; padding: 4px 8px; display: inline-block; }
+.gap-hunter-empty { padding: 0 18px; }
 
 /* ShivTech shared visual system */
 :root {

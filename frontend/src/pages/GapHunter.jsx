@@ -4,6 +4,8 @@ import { ErrorBanner, Loading } from "../components/Status.jsx";
 
 const year = new Date().getFullYear();
 const format = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dates = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
+const formatDate = value => dates.format(new Date(value));
 
 export default function GapHunter() {
   const [period, setPeriod] = useState("month");
@@ -68,26 +70,30 @@ export default function GapHunter() {
     <ErrorBanner error={error} />
     {result && <section className="card top-gainers-results" aria-label="Gap Hunter results" aria-live="polite">
       <div className="top-gainers-summary">
-        <strong>{result.start} to {result.end}</strong>
-        <span className="muted">{result.eligible} eligible · {result.sessions} usable cached sessions
-          {result.data_through && ` · Through ${result.data_through}`}
-          {result.insufficient > 0 && ` · ${result.insufficient} below minimum`}
-          {result.unreadable_sessions > 0 && ` · ${result.unreadable_sessions} files skipped`}
-        </span>
+        <div className="gap-hunter-period">
+          <strong>{formatDate(result.start)} – {formatDate(result.end)}</strong>
+          {result.data_through && <small className="muted">Data through {formatDate(result.data_through)}</small>}
+        </div>
+        <div className="gap-hunter-meta muted">
+          <span>{result.eligible.toLocaleString("en-IN")} eligible symbols</span>
+          <span>{result.sessions.toLocaleString("en-IN")} usable sessions</span>
+          {result.insufficient > 0 && <span>{result.insufficient.toLocaleString("en-IN")} below minimum</span>}
+          {result.unreadable_sessions > 0 && <span>{result.unreadable_sessions.toLocaleString("en-IN")} files skipped</span>}
+        </div>
       </div>
       {result.rows.length ? <div className="table-wrap"><table className="top-gainers-table">
-        <thead><tr><th>Rank</th><th>Symbol</th><th className="num">25th percentile</th><th className="num">Variation (pp)</th>
+        <thead><tr><th>Rank</th><th>Symbol</th><th className="num" title="25th percentile of daily ranges">25th-percentile range</th><th className="num" title="Standard deviation in percentage points">Variation (pp)</th>
           <th className="num">Median range</th><th className="num">Average range</th><th className="num">Valid sessions</th><th className="num">Cache coverage</th></tr></thead>
         <tbody>{result.rows.map(row => <tr key={row.symbol}>
           <td className="gainer-rank">{row.rank}</td><td className="gainer-symbol">{row.symbol}</td>
-          <td className="num"><strong>{format.format(row.lower_quartile)}%</strong></td>
+          <td className="num"><strong className="gap-hunter-score">{format.format(row.lower_quartile)}%</strong></td>
           <td className="num">{format.format(row.variation)}</td>
           <td className="num">{format.format(row.median)}%</td>
           <td className="num">{format.format(row.average)}%</td>
           <td className="num">{row.trading_days} / {result.sessions}</td>
           <td className="num">{format.format(row.coverage_pct)}%</td>
         </tr>)}</tbody>
-      </table></div> : <p className="muted">No symbols meet the minimum session count for this period.</p>}
+      </table></div> : <p className="muted gap-hunter-empty">No symbols meet the minimum session count for this period.</p>}
     </section>}
     <details className="card">
       <summary>How Gap Hunter ranks stocks</summary>
