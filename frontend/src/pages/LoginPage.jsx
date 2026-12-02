@@ -47,7 +47,7 @@ export default function LoginPage({ onAuthed }) {
   return (
     <div className="login-wrap">
       <form className="card login-card" onSubmit={submit}>
-        <div className="brand" style={{ marginBottom: 4 }}>📈 Paper Trading</div>
+        <div className="brand brand-name" style={{ marginBottom: 4 }}>Shiv<span>Tech</span></div>
         <p className="muted" style={{ marginTop: 0 }}>
           {hasUsers === null
             ? "Connecting…"

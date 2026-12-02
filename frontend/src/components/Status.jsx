@@ -2,7 +2,7 @@
 // states look the same everywhere. Requirement: every API call must show both.
 
 export function Loading({ label = "Loading…" }) {
-  return <div className="status loading">{label}</div>;
+  return <div className="status loading" role="status" aria-live="polite"><span className="market-loader" aria-hidden="true">{[0,1,2,3,4].map(i => <i key={i} style={{animationDelay: `${i * .12}s`}} />)}</span><span>{label}</span></div>;
 }
 
 export function ErrorBanner({ error, onRetry }) {
