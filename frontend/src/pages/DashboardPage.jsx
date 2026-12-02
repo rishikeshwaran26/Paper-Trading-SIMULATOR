@@ -2,7 +2,7 @@ import { useApi } from "../useApi.js";
 import { api } from "../api.js";
 import { ErrorBanner, Loading } from "../components/Status.jsx";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const percent = new Intl.NumberFormat("en-IN", {
   style: "percent", signDisplay: "exceptZero", maximumFractionDigits: 2,
@@ -16,14 +16,27 @@ export default function DashboardPage() {
   const year = today.slice(0, 4);
   const currentMonth = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
   const selectedMonth = new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - (monthPrevious ? 1 : 0), 1));
-  const monthStart = selectedMonth.toISOString().slice(0, 7) + "-01";
-  const monthEnd = new Date(Date.UTC(selectedMonth.getUTCFullYear(), selectedMonth.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  const previousMonth = new Date(Date.UTC(currentMonth.getUTCFullYear(), currentMonth.getUTCMonth() - 1, 1));
+  const previousMonthStart = previousMonth.toISOString().slice(0, 7) + "-01";
+  const previousMonthEnd = new Date(Date.UTC(previousMonth.getUTCFullYear(), previousMonth.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
   const selectedYear = Number(year) - (yearPrevious ? 1 : 0);
   const yearStart = `${selectedYear}-01-01`;
   const yearEnd = `${selectedYear}-12-31`;
-  const yearly = useApi(() => api.topGainers({start: yearStart, end: yearPrevious ? yearEnd : today, limit: 5}), [yearStart, yearEnd, yearPrevious, today], {refreshMs: 300_000});
-  const monthly = useApi(() => api.topGainers({start: monthStart, end: monthPrevious ? monthEnd : today, limit: 5, baseline: "previous"}), [monthStart, monthEnd, monthPrevious, today], {refreshMs: 300_000});
-  const latest = useApi(() => api.latestMovers({offset: sessionPrevious ? 1 : 0}), [sessionPrevious], {refreshMs: 300_000});
+  const yearStates = usePeriodPair(`year-${year}`, [
+    () => api.topGainers({start: `${year}-01-01`, end: today, limit: 5}),
+    () => api.topGainers({start: `${Number(year) - 1}-01-01`, end: `${Number(year) - 1}-12-31`, limit: 5}),
+  ]);
+  const monthStates = usePeriodPair(`month-${today.slice(0, 7)}`, [
+    () => api.topGainers({start: `${today.slice(0, 7)}-01`, end: today, limit: 5, baseline: "previous"}),
+    () => api.topGainers({start: previousMonthStart, end: previousMonthEnd, limit: 5, baseline: "previous"}),
+  ]);
+  const sessionStates = usePeriodPair(`session-${today}`, [
+    () => api.latestMovers({offset: 0}),
+    () => api.latestMovers({offset: 1}),
+  ]);
+  const yearly = yearStates[yearPrevious ? 1 : 0];
+  const monthly = monthStates[monthPrevious ? 1 : 0];
+  const latest = sessionStates[sessionPrevious ? 1 : 0];
 
   return (
     <div className="page">
@@ -35,6 +48,33 @@ export default function DashboardPage() {
       </div>
     </div>
   );
+}
+
+function usePeriodPair(key, loaders) {
+  const [states, setStates] = useState(() => loaders.map((_, index) => {
+    try {
+      const data = JSON.parse(localStorage.getItem(`market-movers:${key}:${index}`));
+      return {data, loading: !data, error: null};
+    } catch { return {data: null, loading: true, error: null}; }
+  }));
+  useEffect(() => {
+    let alive = true;
+    loaders.forEach((load, index) => {
+      load().then(data => {
+        try { localStorage.setItem(`market-movers:${key}:${index}`, JSON.stringify(data)); } catch {}
+        if (alive) setStates(current => current.map((state, i) => i === index ? {data, loading: false, error: null} : state));
+      }).catch(error => {
+        if (alive) setStates(current => current.map((state, i) => i === index ? {...state, loading: false, error: state.data ? null : error} : state));
+      });
+    });
+    return () => { alive = false; };
+    // Both period choices are fetched together; key changes only at period boundaries.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return states.map((state, index) => ({...state, reload: () => loaders[index]().then(data => {
+    try { localStorage.setItem(`market-movers:${key}:${index}`, JSON.stringify(data)); } catch {}
+    setStates(current => current.map((item, i) => i === index ? {data, loading: false, error: null} : item));
+  }).catch(error => setStates(current => current.map((item, i) => i === index ? {...item, error} : item)))}));
 }
 
 function MoverChart({title, subtitle, state, daily = false, toggleLabel, onToggle}) {
