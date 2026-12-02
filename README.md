@@ -3,7 +3,9 @@
 ShivTech uses a shared responsive layout with light and dark themes, a profile
 menu, and an expandable trading calendar. The theme preference is saved in the
 browser. Shared loading indicators animate market bars and respect the operating
-system's reduced-motion preference. Typography, tables, forms, and cards share
+system's reduced-motion preference. Loading states show only the animated bars
+and their status text; the legacy circular spinner has been removed.
+Typography, tables, forms, and cards share
 the same color and spacing system across the application.
 
 A virtual-money trading simulator for Indian stocks. Create multiple "strategy"

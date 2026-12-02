@@ -388,11 +388,6 @@ a.small:hover { background: var(--panel-hover); }
 /* --- status ---------------------------------------------------------------- */
 .status { padding: 14px 16px; border-radius: var(--radius); margin: 12px 0; }
 .status.loading { color: var(--muted); display: flex; align-items: center; gap: 10px; }
-.status.loading::before {
-  content: ""; width: 15px; height: 15px; border-radius: 50%;
-  border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .7s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
 .status.error { background: var(--neg-soft); border: 1px solid var(--neg); color: var(--neg); }
 
 /* --- mini leaderboard ------------------------------------------------------ */
