@@ -44,3 +44,14 @@ def test_overall_range_uses_earliest_and_latest_cached_sessions(tmp_path):
     assert overall_range(str(tmp_path)) == (date(2019, 8, 23), date(2026, 10, 16))
 
 
+def test_top_gainers_can_use_previous_session_as_monthly_baseline(tmp_path):
+    cache = tmp_path / "bhavcopy_cache"
+    cache.mkdir()
+    write_day(cache, "2026-11-30", [{"SYMBOL": "AAA", "SERIES": "EQ", "CLOSE_PRICE": 100, "HIGH_PRICE": 101, "LOW_PRICE": 99}])
+    write_day(cache, "2026-12-01", [{"SYMBOL": "AAA", "SERIES": "EQ", "CLOSE_PRICE": 105, "HIGH_PRICE": 106, "LOW_PRICE": 104}])
+    result = analyze(str(tmp_path), date(2026, 12, 1), date(2026, 12, 1), include_prior=True)
+    assert result["rows"][0]["start_date"] == "2026-11-30"
+    assert result["rows"][0]["end_date"] == "2026-12-01"
+    assert result["rows"][0]["change_pct"] == 5
+
+

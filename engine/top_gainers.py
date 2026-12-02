@@ -41,7 +41,7 @@ def _read_prices(path: Path) -> dict[str, dict[str, float]]:
 
 
 def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int = 25,
-            ) -> dict:
+            include_prior: bool = False) -> dict:
     if cap not in {"all", "large", "mid", "small"}:
         raise ValueError("Cap must be all, large, mid, or small")
     if not 1 <= limit <= 500:
@@ -51,9 +51,14 @@ def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int =
     if start > end:
         raise ValueError("Start date must be on or before end date")
     days = _trading_days(start, end, cache)
+    prior_day = None
+    if include_prior:
+        prior_candidates = _trading_days(date.min, start - timedelta(days=1), cache)
+        prior_day = prior_candidates[-1] if prior_candidates else None
     by_symbol: dict[str, list[tuple[date, dict[str, float]]]] = {}
     data_through = None
-    for day in days:
+    read_days = ([prior_day] if prior_day else []) + days
+    for day in read_days:
         path = cache / f"{day.isoformat()}.csv"
         try:
             daily = _read_prices(path)
@@ -61,12 +66,21 @@ def analyze(root: str, start: date, end: date, *, cap: str = "all", limit: int =
             continue
         if daily:
             data_through = day.isoformat()
+        # A prior session is used only as the baseline. It must not count as
+        # an in-period trading session in the returned metadata.
+        if prior_day and day == prior_day:
+            for symbol, prices in daily.items():
+                by_symbol.setdefault(symbol, []).append((day, prices))
+            continue
         for symbol, prices in daily.items():
             by_symbol.setdefault(symbol, []).append((day, prices))
 
     amfi = load_amfi_dataset().records
     rows = []
     for symbol, observations in by_symbol.items():
+        if prior_day and observations and observations[0][0] == prior_day:
+            if len(observations) < 2:
+                continue
         first_day, first = observations[0]
         last_day, last = observations[-1]
         if first["close"] <= 0:

@@ -13,7 +13,7 @@ export default function DashboardPage() {
   const monthStart = `${today.slice(0, 7)}-01`;
   const yearStart = `${year}-01-01`;
   const yearly = useApi(() => api.topGainers({start: yearStart, end: today, limit: 5}), [yearStart, today], {refreshMs: 300_000});
-  const monthly = useApi(() => api.topGainers({start: monthStart, end: today, limit: 5}), [monthStart, today], {refreshMs: 300_000});
+  const monthly = useApi(() => api.topGainers({start: monthStart, end: today, limit: 5, baseline: "previous"}), [monthStart, today], {refreshMs: 300_000});
   const latest = useApi(() => api.latestMovers(), [], {refreshMs: 300_000});
 
   return (

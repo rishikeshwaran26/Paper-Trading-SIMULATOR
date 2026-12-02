@@ -1114,7 +1114,9 @@ def analysis_top_gainers():
             end = date.fromisoformat(request.args.get("end", ""))
         cap = request.args.get("cap", "all")
         limit = int(request.args.get("limit", "25"))
-        return jsonify(analyze(root, start, end, cap=cap, limit=limit))
+        include_prior = request.args.get("baseline") == "previous"
+        return jsonify(analyze(root, start, end, cap=cap, limit=limit,
+                               include_prior=include_prior))
     except (ValueError, OverflowError) as exc:
         raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
 
