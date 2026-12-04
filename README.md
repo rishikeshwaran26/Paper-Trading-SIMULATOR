@@ -49,7 +49,11 @@ adjustable. Coverage is relative to usable local sessions in the selected period
 Analysis tables use theme-aware row colors, and Gap Hunter highlights its primary ranking score.
 
 **Core** has its own navigation tab at `/core`. Its **Report** link opens
-`/core/report`, titled **1st analysis**.
+`/core/report`, titled **1st analysis**. It lists January 1–7, 2025 daily and
+weekly counts of NSE EQ upper-circuit candidates from the local cache. The high
+and close must each be within 0.15 percentage points of +20% versus the previous
+close, with the close within 0.15 points of the high. This is a daily-price
+estimate of candidates, not a confirmation of exchange limits or lock duration.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

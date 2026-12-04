@@ -1121,6 +1121,14 @@ def analysis_top_gainers():
         raise ApiError(400, "InvalidAnalysis", str(exc)) from exc
 
 
+@bp.get("/core/report/first-analysis")
+@require_auth
+def core_first_analysis():
+    from engine.core_report import first_analysis
+
+    return jsonify(first_analysis(current_app.config.get("DATA_ROOT", "data")))
+
+
 @bp.get("/analysis/gap-hunter")
 @require_auth
 def analysis_gap_hunter():

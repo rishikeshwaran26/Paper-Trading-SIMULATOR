@@ -3,6 +3,7 @@ import { BrowserRouter, NavLink, Outlet, Routes, Route } from "react-router-dom"
 import Layout from "./components/Layout.jsx";
 import { Loading } from "./components/Status.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
+import CoreReportPage from "./pages/CoreReportPage.jsx";
 import StrategyDetailPage from "./pages/StrategyDetailPage.jsx";
 import JournalPage from "./pages/JournalPage.jsx";
 import AnalyticsPage from "./pages/AnalyticsPage.jsx";
@@ -70,7 +71,7 @@ export default function App() {
           <Route path="/report" element={<ReportPage />} />
           <Route path="/analysis/top-gainers" element={<TopGainersPage />} />
           <Route path="/core" element={<CorePage />}>
-            <Route path="report" element={<h2>1st analysis</h2>} />
+            <Route path="report" element={<CoreReportPage />} />
           </Route>
         </Routes>
       </Layout>
