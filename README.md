@@ -68,6 +68,8 @@ The table summarizes the count and percentage closing below the next-session
 open, using only matches with both prices available.
 **2nd analysis** repeats the breakdown for candidates whose next-session open
 was strictly more than 5% above the freeze-day close.
+**3rd analysis** limits those candidates to opening moves above 5% and up to
+and including 10%.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

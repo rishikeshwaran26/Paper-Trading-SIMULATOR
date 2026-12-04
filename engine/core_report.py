@@ -28,6 +28,7 @@ NEXT_PRICE_FIELDS = {
     "next_close_pct": "CLOSE_PRICE",
 }
 OPEN_GAP_MULTIPLIER = Decimal("1.05")
+OPEN_GAP_CEILING = Decimal("1.10")
 
 
 def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: bool) -> dict:
@@ -60,8 +61,11 @@ def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: boo
                         if isfinite(price) and low <= price <= high:
                             ranges[symbol][field] = (price - baseline) / baseline * 100
                             if field == "next_open_pct":
-                                ranges[symbol]["opens_above_five_pct"] = (
-                                    Decimal(str(price)) > Decimal(str(baseline)) * OPEN_GAP_MULTIPLIER
+                                opening, freeze_close = Decimal(str(price)), Decimal(str(baseline))
+                                above_five = opening > freeze_close * OPEN_GAP_MULTIPLIER
+                                ranges[symbol]["opens_above_five_pct"] = above_five
+                                ranges[symbol]["opens_five_to_ten_pct"] = (
+                                    above_five and opening <= freeze_close * OPEN_GAP_CEILING
                                 )
     except (OSError, UnicodeError, csv.Error):
         return {}
@@ -131,6 +135,7 @@ def _build_report(cache: Path, files: tuple) -> dict:
         for symbol, match in matches.items():
             match.update(dict.fromkeys(NEXT_PRICE_FIELDS))
             match["opens_above_five_pct"] = None
+            match["opens_five_to_ten_pct"] = None
             match["next_date"] = next_day
             match.update(next_ranges.get(symbol, {}))
         unique_symbols.update(matches)

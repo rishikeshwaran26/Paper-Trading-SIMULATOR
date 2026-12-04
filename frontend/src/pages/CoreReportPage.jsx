@@ -12,6 +12,10 @@ const declineRate = new Intl.NumberFormat("en-IN", { style: "percent", maximumFr
 const countFormat = new Intl.NumberFormat("en-IN");
 const months = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
 const shortMonths = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" });
+const openingAnalyses = [
+  { id: "second-analysis", title: "2nd analysis", field: "opens_above_five_pct", range: "above +5%" },
+  { id: "third-analysis", title: "3rd analysis", field: "opens_five_to_ten_pct", range: "above +5% and up to +10%" },
+];
 
 function summarizeDeclines(matches) {
   const comparable = matches.filter(match => Number.isFinite(match.next_open_pct) && Number.isFinite(match.next_close_pct));
@@ -26,29 +30,34 @@ function summarizeDeclines(matches) {
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
   const days = data?.days ?? [];
-  const gapDays = days.map(day => {
-    const matches = day.matches.filter(match => match.opens_above_five_pct === true);
-    return { ...day, matches, count: day.available ? matches.length : null };
-  });
   const missingOpen = days.flatMap(day => day.matches).filter(match => !Number.isFinite(match.next_open_pct)).length;
+  const status = <>
+    {loading && <Loading label="Reading historical trading sessions…" />}
+    <ErrorBanner error={error} onRetry={reload} />
+    {data && !days.length && <p className="muted">No cached NSE sessions available.</p>}
+  </>;
 
   return (
     <section aria-label="Core analyses">
       <div className="report-sections">
         <AnalysisReport id="first-analysis" title="1st analysis" days={days} initiallyOpen>
-          {loading && <Loading label="Reading historical trading sessions…" />}
-          <ErrorBanner error={error} onRetry={reload} />
-          {data && !days.length && <p className="muted">No cached NSE sessions available.</p>}
+          {status}
         </AnalysisReport>
-        <AnalysisReport id="second-analysis" title="2nd analysis" days={gapDays}>
-          <p className="muted">
-            20% freeze candidates that opened above +5% on the next session, measured from the freeze-day close.
-            {missingOpen > 0 && ` ${countFormat.format(missingOpen)} candidates lacked an eligible opening price.`}
-          </p>
-          {loading && <Loading label="Reading historical trading sessions…" />}
-          <ErrorBanner error={error} onRetry={reload} />
-          {data && !days.length && <p className="muted">No cached NSE sessions available.</p>}
-        </AnalysisReport>
+        {openingAnalyses.map(({ id, title, field, range }) => {
+          const filteredDays = days.map(day => {
+            const matches = day.matches.filter(match => match[field] === true);
+            return { ...day, matches, count: day.available ? matches.length : null };
+          });
+          return (
+            <AnalysisReport key={id} id={id} title={title} days={filteredDays}>
+              <p className="muted">
+                20% freeze candidates that opened {range} on the next session, measured from the freeze-day close.
+                {missingOpen > 0 && ` ${countFormat.format(missingOpen)} candidates lacked an eligible opening price.`}
+              </p>
+              {status}
+            </AnalysisReport>
+          );
+        })}
       </div>
       {days.length > 0 && <>
         <p className="muted">
