@@ -1,13 +1,16 @@
-"""First-week January 2025 upper-circuit candidates from cached NSE data."""
+"""January 2025 upper-circuit candidates from cached NSE data."""
 
 import csv
+from datetime import date
 from math import isfinite
 from pathlib import Path
 
 from engine.week52 import FROZEN_TOLERANCE
 
-SESSIONS = ("2025-01-01", "2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07")
-NEXT_SESSIONS = (*SESSIONS[1:], "2025-01-08")
+JANUARY = tuple(date(2025, 1, day) for day in range(1, 32))
+SESSIONS = tuple(day.isoformat() for day in JANUARY if day.weekday() < 5)
+# The local NSE cache includes the Saturday budget session after January 31.
+NEXT_SESSIONS = (*SESSIONS[1:], "2025-02-01")
 TARGET_PCT = 20
 NEXT_PRICE_FIELDS = {
     "next_open_pct": "OPEN_PRICE",
