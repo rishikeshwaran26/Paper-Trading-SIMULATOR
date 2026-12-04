@@ -51,8 +51,9 @@ Analysis tables use theme-aware row colors, and Gap Hunter highlights its primar
 **Core** opens `/core/report` directly. **1st analysis** lists daily and weekly
 counts of NSE EQ upper-circuit candidates for all of 2025 from the local cache.
 Under **Weekly Analysis → 2025**, each month is split into four reports:
-days 1–7, 8–14, 15–21 and 22 through month end. A week's header shows the
-close-below-open rate in red below 50%, green above 50%, and neutral at 50%.
+days 1–7, 8–14, 15–21 and 22 through month end. Month and week headers show the
+match count and close-below-open rate in red below 50%, green above 50%, and
+neutral at 50%. Monthly rates use all matches with both follow-up prices.
 The session calendar follows the [NSE 2025 capital market holiday circular](https://nsearchives.nseindia.com/content/circulars/CMTR65587.pdf)
 and includes the [February 1 budget session](https://nsearchives.nseindia.com/content/circulars/CMTR65729.pdf).
 The high
