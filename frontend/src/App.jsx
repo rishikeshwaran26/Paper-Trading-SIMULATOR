@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, NavLink, Outlet, Routes, Route } from "react-router-dom";
 import Layout from "./components/Layout.jsx";
 import { Loading } from "./components/Status.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
@@ -69,9 +69,23 @@ export default function App() {
           <Route path="/patterns" element={<PatternLibraryPage />} />
           <Route path="/report" element={<ReportPage />} />
           <Route path="/analysis/top-gainers" element={<TopGainersPage />} />
-          <Route path="/core" element={<div className="page"><h1>Core</h1></div>} />
+          <Route path="/core" element={<CorePage />}>
+            <Route path="report" element={<h2>1st analysis</h2>} />
+          </Route>
         </Routes>
       </Layout>
     </BrowserRouter>
+  );
+}
+
+function CorePage() {
+  return (
+    <div className="page">
+      <h1>Core</h1>
+      <nav aria-label="Core" className="card">
+        <NavLink className="dashboard-analysis-link" to="report">Report</NavLink>
+      </nav>
+      <Outlet />
+    </div>
   );
 }

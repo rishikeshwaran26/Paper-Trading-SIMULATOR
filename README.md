@@ -48,7 +48,8 @@ all cached history. The minimum valid session count starts at five and is
 adjustable. Coverage is relative to usable local sessions in the selected period.
 Analysis tables use theme-aware row colors, and Gap Hunter highlights its primary ranking score.
 
-**Core** has its own navigation tab and page at `/core`.
+**Core** has its own navigation tab at `/core`. Its **Report** link opens
+`/core/report`, titled **1st analysis**.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart
