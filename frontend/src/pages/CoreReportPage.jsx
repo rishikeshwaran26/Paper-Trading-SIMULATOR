@@ -9,6 +9,7 @@ const signedPercent = new Intl.NumberFormat("en-IN", {
 });
 const formatMove = value => value == null ? "—" : signedPercent.format(value / 100);
 const declineRate = new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 2 });
+const countFormat = new Intl.NumberFormat("en-IN");
 const months = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
 const shortMonths = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" });
 
@@ -17,7 +18,8 @@ function summarizeDeclines(matches) {
   const declined = comparable.filter(match => match.next_close_pct < match.next_open_pct).length;
   const rate = comparable.length ? declined / comparable.length : null;
   const rateClass = rate === null || rate === 0.5 ? "muted" : rate < 0.5 ? "neg" : "pos";
-  const rateLabel = rate === null ? "Rate unavailable" : `${declined} of ${comparable.length} (${declineRate.format(rate)})`;
+  const rateLabel = rate === null ? "Rate unavailable"
+    : `${countFormat.format(declined)} of ${countFormat.format(comparable.length)} (${declineRate.format(rate)})`;
   return { rateClass, rateLabel, missing: matches.length - comparable.length };
 }
 
@@ -30,11 +32,19 @@ export default function CoreReportPage() {
     daysByYear.get(year).push(day);
   }
   const years = [...daysByYear.keys()].sort((a, b) => b - a);
+  const matches = data?.days.flatMap(day => day.matches) ?? [];
+  const { rateClass, rateLabel } = summarizeDeclines(matches);
 
   return (
     <section aria-labelledby="first-analysis">
       <details className="core-report-group" open>
-        <summary id="first-analysis">1st analysis</summary>
+        <summary id="first-analysis">
+          <span>1st analysis</span>
+          {years.length > 0 && <>
+            <span className="core-report-count">{countFormat.format(matches.length)} matches</span>
+            <strong className={rateClass} title="Overall total closed below next-session open">{rateLabel}</strong>
+          </>}
+        </summary>
         <div className="core-report-children">
           {loading && <Loading label="Reading historical trading sessions…" />}
           <ErrorBanner error={error} onRetry={reload} />
