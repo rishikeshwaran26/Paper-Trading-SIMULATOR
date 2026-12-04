@@ -33,23 +33,19 @@ export default function CoreReportPage() {
 
   return (
     <section aria-labelledby="first-analysis">
-      <h2 id="first-analysis">1st analysis</h2>
-      <p className="muted">20% upper-circuit candidates · NSE EQ
-        {data?.start && ` · ${formatDate(data.start)} – ${formatDate(data.end)}`}
-      </p>
-      {loading && <Loading label="Reading historical trading sessions…" />}
-      <ErrorBanner error={error} onRetry={reload} />
-      {data && !years.length && <p className="muted">No cached NSE sessions available.</p>}
+      <details className="core-report-group" open>
+        <summary id="first-analysis">1st analysis</summary>
+        <div className="core-report-children">
+          {loading && <Loading label="Reading historical trading sessions…" />}
+          <ErrorBanner error={error} onRetry={reload} />
+          {data && !years.length && <p className="muted">No cached NSE sessions available.</p>}
+          {years.map(year => (
+            <YearReport key={year} year={year} days={daysByYear.get(year)}
+              initiallyOpen={year === (daysByYear.has(2025) ? 2025 : years[0])} />
+          ))}
+        </div>
+      </details>
       {years.length > 0 && <>
-        <details className="core-report-group" open>
-          <summary>Weekly Analysis</summary>
-          <div className="core-report-children">
-            {years.map(year => (
-              <YearReport key={year} year={year} days={daysByYear.get(year)}
-                initiallyOpen={year === (daysByYear.has(2025) ? 2025 : years[0])} />
-            ))}
-          </div>
-        </details>
         <p className="muted">
           The daily high and close must both be within {data.tolerance} percentage points of +{data.target_pct}%,
           and the close must be within that same tolerance of the high. Cached bhavcopy prices identify

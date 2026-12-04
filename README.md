@@ -50,7 +50,7 @@ Analysis tables use theme-aware row colors, and Gap Hunter highlights its primar
 
 **Core** opens `/core/report` directly. **1st analysis** lists daily and weekly
 counts of NSE EQ upper-circuit candidates for every year in the local cache.
-Under **Weekly Analysis**, each month is split into four reports:
+Under **1st analysis**, each month is split into four reports:
 days 1–7, 8–14, 15–21 and 22 through month end. Year, month and week headers show the
 match count and close-below-open rate in red below 50%, green above 50%, and
 neutral at 50%. Rates use all matches in the period with both follow-up prices.
