@@ -7,14 +7,41 @@ from pathlib import Path
 from engine.week52 import FROZEN_TOLERANCE
 
 SESSIONS = ("2025-01-01", "2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07")
+NEXT_SESSIONS = (*SESSIONS[1:], "2025-01-08")
 TARGET_PCT = 20
+
+
+def _next_session_ranges(path: Path, matches: dict) -> dict:
+    ranges = {}
+    if not matches:
+        return ranges
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as stream:
+            for row in csv.DictReader(stream):
+                symbol = (row.get("SYMBOL") or "").strip().upper()
+                if symbol not in matches or (row.get("SERIES") or "").strip().upper() != "EQ":
+                    continue
+                try:
+                    high, low = float(row["HIGH_PRICE"]), float(row["LOW_PRICE"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if isfinite(high) and isfinite(low) and high >= low > 0:
+                    baseline = matches[symbol]["freeze_close"]
+                    ranges[symbol] = {
+                        "next_high_pct": (high - baseline) / baseline * 100,
+                        "next_low_pct": (low - baseline) / baseline * 100,
+                    }
+    except (OSError, UnicodeError, csv.Error):
+        return {}
+    return ranges
 
 
 def first_analysis(root: str) -> dict:
     days = []
     unique_symbols = set()
-    for day in SESSIONS:
-        path = Path(root) / "bhavcopy_cache" / f"{day}.csv"
+    cache = Path(root) / "bhavcopy_cache"
+    for day, next_day in zip(SESSIONS, NEXT_SESSIONS):
+        path = cache / f"{day}.csv"
         matches = {}
         available = False
         try:
@@ -39,10 +66,14 @@ def first_analysis(root: str) -> dict:
                                  high_pct - close_pct)
                     if round(max(distances), 10) <= FROZEN_TOLERANCE:
                         matches[symbol] = {"symbol": symbol, "high_pct": high_pct,
-                                           "close_pct": close_pct}
+                                           "close_pct": close_pct, "freeze_close": close}
         except (OSError, UnicodeError, csv.Error):
             available = False
             matches.clear()
+        next_ranges = _next_session_ranges(cache / f"{next_day}.csv", matches)
+        for symbol, match in matches.items():
+            match.update({"next_date": next_day, "next_high_pct": None, "next_low_pct": None})
+            match.update(next_ranges.get(symbol, {}))
         unique_symbols.update(matches)
         days.append({"date": day, "available": available,
                      "count": len(matches) if available else None,

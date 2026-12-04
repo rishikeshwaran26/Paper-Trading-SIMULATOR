@@ -54,6 +54,8 @@ weekly counts of NSE EQ upper-circuit candidates from the local cache. The high
 and close must each be within 0.15 percentage points of +20% versus the previous
 close, with the close within 0.15 points of the high. This is a daily-price
 estimate of candidates, not a confirmation of exchange limits or lock duration.
+Each match shows the next trading session’s high and low as percentage changes
+from its freeze-day close. Missing next-session prices appear as dashes.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

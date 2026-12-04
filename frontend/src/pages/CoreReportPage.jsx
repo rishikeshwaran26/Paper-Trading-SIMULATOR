@@ -4,10 +4,15 @@ import { useApi } from "../useApi.js";
 
 const dates = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const formatDate = value => dates.format(new Date(value));
+const signedPercent = new Intl.NumberFormat("en-IN", {
+  style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
+});
+const formatMove = value => value == null ? "—" : signedPercent.format(value / 100);
 
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
   const covered = data?.days.filter(day => day.available).length ?? 0;
+  const matches = data?.days.flatMap(day => day.matches.map(match => ({ ...match, freezeDate: day.date }))) ?? [];
 
   return (
     <section aria-labelledby="first-analysis">
@@ -40,6 +45,35 @@ export default function CoreReportPage() {
             candidates at the close. Official circuit status and lock duration require separate data.
           </p>
         </div>
+      )}
+      {matches.length > 0 && (
+        <section className="card top-gainers-results" aria-labelledby="next-session-title">
+          <div className="top-gainers-summary"><strong id="next-session-title">Next trading day by stock</strong></div>
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr>
+                <th scope="col">Symbol</th>
+                <th scope="col">Freeze date</th>
+                <th scope="col">Next trading date</th>
+                <th scope="col" className="num">High %</th>
+                <th scope="col" className="num">Low %</th>
+              </tr></thead>
+              <tbody>{matches.map(match => (
+                <tr key={`${match.freezeDate}-${match.symbol}`}>
+                  <th scope="row">{match.symbol}</th>
+                  <td>{formatDate(match.freezeDate)}</td>
+                  <td>{formatDate(match.next_date)}</td>
+                  <td className="num">{formatMove(match.next_high_pct)}</td>
+                  <td className="num">{formatMove(match.next_low_pct)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="muted top-gainers-footnote">
+            High and low each show the percentage change from the freeze-day close.
+            A dash indicates unavailable next-session data.
+          </p>
+        </section>
       )}
     </section>
   );
