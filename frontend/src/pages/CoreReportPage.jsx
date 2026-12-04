@@ -55,22 +55,26 @@ export default function CoreReportPage() {
                 <th scope="col">Symbol</th>
                 <th scope="col">Freeze date</th>
                 <th scope="col">Next trading date</th>
+                <th scope="col" className="num">Open %</th>
                 <th scope="col" className="num">High %</th>
                 <th scope="col" className="num">Low %</th>
+                <th scope="col" className="num">Close %</th>
               </tr></thead>
               <tbody>{matches.map(match => (
                 <tr key={`${match.freezeDate}-${match.symbol}`}>
                   <th scope="row">{match.symbol}</th>
                   <td>{formatDate(match.freezeDate)}</td>
                   <td>{formatDate(match.next_date)}</td>
+                  <td className="num">{formatMove(match.next_open_pct)}</td>
                   <td className="num">{formatMove(match.next_high_pct)}</td>
                   <td className="num">{formatMove(match.next_low_pct)}</td>
+                  <td className="num">{formatMove(match.next_close_pct)}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
           <p className="muted top-gainers-footnote">
-            High and low each show the percentage change from the freeze-day close.
+            Open, high, low and close each show the percentage change from the freeze-day close.
             A dash indicates unavailable next-session data.
           </p>
         </section>

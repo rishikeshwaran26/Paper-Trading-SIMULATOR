@@ -9,6 +9,12 @@ from engine.week52 import FROZEN_TOLERANCE
 SESSIONS = ("2025-01-01", "2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07")
 NEXT_SESSIONS = (*SESSIONS[1:], "2025-01-08")
 TARGET_PCT = 20
+NEXT_PRICE_FIELDS = {
+    "next_open_pct": "OPEN_PRICE",
+    "next_high_pct": "HIGH_PRICE",
+    "next_low_pct": "LOW_PRICE",
+    "next_close_pct": "CLOSE_PRICE",
+}
 
 
 def _next_session_ranges(path: Path, matches: dict) -> dict:
@@ -31,6 +37,13 @@ def _next_session_ranges(path: Path, matches: dict) -> dict:
                         "next_high_pct": (high - baseline) / baseline * 100,
                         "next_low_pct": (low - baseline) / baseline * 100,
                     }
+                    for field in ("next_open_pct", "next_close_pct"):
+                        try:
+                            price = float(row[NEXT_PRICE_FIELDS[field]])
+                        except (KeyError, TypeError, ValueError):
+                            continue
+                        if isfinite(price) and low <= price <= high:
+                            ranges[symbol][field] = (price - baseline) / baseline * 100
     except (OSError, UnicodeError, csv.Error):
         return {}
     return ranges
@@ -72,7 +85,8 @@ def first_analysis(root: str) -> dict:
             matches.clear()
         next_ranges = _next_session_ranges(cache / f"{next_day}.csv", matches)
         for symbol, match in matches.items():
-            match.update({"next_date": next_day, "next_high_pct": None, "next_low_pct": None})
+            match.update(dict.fromkeys(NEXT_PRICE_FIELDS))
+            match["next_date"] = next_day
             match.update(next_ranges.get(symbol, {}))
         unique_symbols.update(matches)
         days.append({"date": day, "available": available,
