@@ -49,13 +49,15 @@ adjustable. Coverage is relative to usable local sessions in the selected period
 Analysis tables use theme-aware row colors, and Gap Hunter highlights its primary ranking score.
 
 **Core** opens `/core/report` directly. **1st analysis** lists daily and weekly
-counts of NSE EQ upper-circuit candidates for all of 2025 from the local cache.
-Under **Weekly Analysis → 2025**, each month is split into four reports:
-days 1–7, 8–14, 15–21 and 22 through month end. Month and week headers show the
+counts of NSE EQ upper-circuit candidates for every year in the local cache.
+Under **Weekly Analysis**, each month is split into four reports:
+days 1–7, 8–14, 15–21 and 22 through month end. Year, month and week headers show the
 match count and close-below-open rate in red below 50%, green above 50%, and
-neutral at 50%. Monthly rates use all matches with both follow-up prices.
-The session calendar follows the [NSE 2025 capital market holiday circular](https://nsearchives.nseindia.com/content/circulars/CMTR65587.pdf)
+neutral at 50%. Rates use all matches in the period with both follow-up prices.
+The 2025 session calendar follows the [NSE 2025 capital market holiday circular](https://nsearchives.nseindia.com/content/circulars/CMTR65587.pdf)
 and includes the [February 1 budget session](https://nsearchives.nseindia.com/content/circulars/CMTR65729.pdf).
+For other years, follow-ups use the next cached session only when its reported
+previous close matches the freeze-day close.
 The high
 and close must each be within 0.15 percentage points of +20% versus the previous
 close, with the close within 0.15 points of the high. This is a daily-price

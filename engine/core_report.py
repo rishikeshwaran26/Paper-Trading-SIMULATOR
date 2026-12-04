@@ -1,7 +1,8 @@
-"""2025 upper-circuit candidates from cached NSE data."""
+"""Upper-circuit candidates across the locally cached NSE years."""
 
 import csv
 from datetime import date, timedelta
+from functools import lru_cache
 from math import isfinite
 from pathlib import Path
 
@@ -15,10 +16,9 @@ HOLIDAYS_2025 = {
 }
 BUDGET_SESSION = date(2025, 2, 1)  # NSE/CMTR/65729
 CALENDAR_2025 = tuple(date(2025, 1, 1) + timedelta(days=i) for i in range(365))
-SESSIONS = tuple(day.isoformat() for day in CALENDAR_2025
-                 if (day.weekday() < 5 and day.isoformat() not in HOLIDAYS_2025)
-                 or day == BUDGET_SESSION)
-NEXT_SESSIONS = (*SESSIONS[1:], "2026-01-01")
+SESSIONS_2025 = tuple(day.isoformat() for day in CALENDAR_2025
+                      if (day.weekday() < 5 and day.isoformat() not in HOLIDAYS_2025)
+                      or day == BUDGET_SESSION)
 TARGET_PCT = 20
 NEXT_PRICE_FIELDS = {
     "next_open_pct": "OPEN_PRICE",
@@ -28,7 +28,7 @@ NEXT_PRICE_FIELDS = {
 }
 
 
-def _next_session_ranges(path: Path, matches: dict) -> dict:
+def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: bool) -> dict:
     ranges = {}
     if not matches:
         return ranges
@@ -40,10 +40,12 @@ def _next_session_ranges(path: Path, matches: dict) -> dict:
                     continue
                 try:
                     high, low = float(row["HIGH_PRICE"]), float(row["LOW_PRICE"])
+                    baseline = matches[symbol]["freeze_close"]
+                    if check_previous_close and not abs(float(row["PREV_CLOSE"]) - baseline) <= 0.005:
+                        continue
                 except (KeyError, TypeError, ValueError):
                     continue
                 if isfinite(high) and isfinite(low) and high >= low > 0:
-                    baseline = matches[symbol]["freeze_close"]
                     ranges[symbol] = {
                         "next_high_pct": (high - baseline) / baseline * 100,
                         "next_low_pct": (low - baseline) / baseline * 100,
@@ -61,10 +63,33 @@ def _next_session_ranges(path: Path, matches: dict) -> dict:
 
 
 def first_analysis(root: str) -> dict:
+    cache = (Path(root) / "bhavcopy_cache").resolve()
+    files = []
+    for path in cache.glob("*.csv"):
+        try:
+            session = date.fromisoformat(path.stem).isoformat()
+            if session != path.stem:
+                continue
+            stat = path.stat()
+        except (ValueError, OSError):
+            continue
+        files.append((session, stat.st_mtime_ns, stat.st_size))
+    return _build_report(cache, tuple(sorted(files)))
+
+
+@lru_cache(maxsize=2)
+def _build_report(cache: Path, files: tuple) -> dict:
+    cached_sessions = {session for session, _, _ in files}
+    sessions = set(cached_sessions)
+    if any(day.startswith("2025-") for day in sessions):
+        sessions.update(SESSIONS_2025)
+    sessions = sorted(sessions)
     days = []
     unique_symbols = set()
-    cache = Path(root) / "bhavcopy_cache"
-    for day, next_day in zip(SESSIONS, NEXT_SESSIONS):
+    for day, next_day in zip(sessions, [*sessions[1:], None]):
+        known_calendar = day in SESSIONS_2025
+        if day == "2025-12-31":
+            next_day = "2026-01-01"
         path = cache / f"{day}.csv"
         matches = {}
         available = False
@@ -94,7 +119,9 @@ def first_analysis(root: str) -> dict:
         except (OSError, UnicodeError, csv.Error):
             available = False
             matches.clear()
-        next_ranges = _next_session_ranges(cache / f"{next_day}.csv", matches)
+        next_ranges = (_next_session_ranges(cache / f"{next_day}.csv", matches,
+                                            check_previous_close=not known_calendar)
+                       if next_day else {})
         for symbol, match in matches.items():
             match.update(dict.fromkeys(NEXT_PRICE_FIELDS))
             match["next_date"] = next_day
@@ -103,7 +130,7 @@ def first_analysis(root: str) -> dict:
         days.append({"date": day, "available": available,
                      "count": len(matches) if available else None,
                      "matches": [matches[symbol] for symbol in sorted(matches)]})
-    return {"start": SESSIONS[0], "end": SESSIONS[-1], "days": days,
+    return {"start": sessions[0] if sessions else None, "end": sessions[-1] if sessions else None, "days": days,
             "unique_count": len(unique_symbols),
             "total_count": sum(day["count"] or 0 for day in days),
             "target_pct": TARGET_PCT, "tolerance": FROZEN_TOLERANCE}

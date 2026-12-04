@@ -11,7 +11,6 @@ const formatMove = value => value == null ? "—" : signedPercent.format(value /
 const declineRate = new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 2 });
 const months = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
 const shortMonths = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" });
-const reportYear = 2025;
 
 function summarizeDeclines(matches) {
   const comparable = matches.filter(match => Number.isFinite(match.next_open_pct) && Number.isFinite(match.next_close_pct));
@@ -24,25 +23,31 @@ function summarizeDeclines(matches) {
 
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
+  const daysByYear = new Map();
+  for (const day of data?.days ?? []) {
+    const year = Number(day.date.slice(0, 4));
+    if (!daysByYear.has(year)) daysByYear.set(year, []);
+    daysByYear.get(year).push(day);
+  }
+  const years = [...daysByYear.keys()].sort((a, b) => b - a);
 
   return (
     <section aria-labelledby="first-analysis">
       <h2 id="first-analysis">1st analysis</h2>
-      <p className="muted">20% upper-circuit candidates · January–December 2025 · NSE EQ</p>
-      {loading && <Loading label="Reading 2025 trading sessions…" />}
+      <p className="muted">20% upper-circuit candidates · NSE EQ
+        {data?.start && ` · ${formatDate(data.start)} – ${formatDate(data.end)}`}
+      </p>
+      {loading && <Loading label="Reading historical trading sessions…" />}
       <ErrorBanner error={error} onRetry={reload} />
-      {data && <>
+      {data && !years.length && <p className="muted">No cached NSE sessions available.</p>}
+      {years.length > 0 && <>
         <details className="core-report-group" open>
           <summary>Weekly Analysis</summary>
           <div className="core-report-children">
-            <details className="core-report-group" open>
-              <summary>2025</summary>
-              <div className="core-report-children">
-                {Array.from({ length: 12 }, (_, month) => (
-                  <MonthReport key={month} month={month} days={data.days} />
-                ))}
-              </div>
-            </details>
+            {years.map(year => (
+              <YearReport key={year} year={year} days={daysByYear.get(year)}
+                initiallyOpen={year === (daysByYear.has(2025) ? 2025 : years[0])} />
+            ))}
           </div>
         </details>
         <p className="muted">
@@ -50,22 +55,47 @@ export default function CoreReportPage() {
           and the close must be within that same tolerance of the high. Cached bhavcopy prices identify
           candidates at the close. Official circuit status and lock duration require separate data.
         </p>
+        <p className="muted">
+          Outside 2025, follow-ups use the next cached session when its reported previous close
+          matches the freeze-day close.
+        </p>
       </>}
     </section>
   );
 }
 
-function MonthReport({ month, days }) {
-  const monthStart = new Date(Date.UTC(reportYear, month, 1));
+function YearReport({ year, days, initiallyOpen }) {
+  const matches = days.flatMap(day => day.matches);
+  const { rateClass, rateLabel } = summarizeDeclines(matches);
+  const availableMonths = [...new Set(days.map(day => Number(day.date.slice(5, 7)) - 1))];
+
+  return (
+    <details className="core-report-group" open={initiallyOpen}>
+      <summary>
+        <span>{year}</span>
+        <span className="core-report-count">{days.some(day => day.available) ? `${matches.length} matches` : "Data unavailable"}</span>
+        <strong className={rateClass} title="Yearly total closed below next-session open">{rateLabel}</strong>
+      </summary>
+      <div className="core-report-children">
+        {availableMonths.map(month => (
+          <MonthReport key={month} year={year} month={month} days={days} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function MonthReport({ year, month, days }) {
+  const monthStart = new Date(Date.UTC(year, month, 1));
   const prefix = monthStart.toISOString().slice(0, 7);
   const monthDays = days.filter(day => day.date.startsWith(prefix));
   const matches = monthDays.flatMap(day => day.matches);
   const { rateClass, rateLabel } = summarizeDeclines(matches);
-  const lastDay = new Date(Date.UTC(reportYear, month + 1, 0)).getUTCDate();
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const weeks = [[1, 7], [8, 14], [15, 21], [22, lastDay]];
 
   return (
-    <details className="core-report-group" open={month === 0}>
+    <details className="core-report-group" open={year === 2025 && month === 0}>
       <summary>
         <span>{months.format(monthStart)}</span>
         <span className="muted">4 weekly reports</span>
@@ -75,7 +105,7 @@ function MonthReport({ month, days }) {
       <div className="core-report-children">
         {weeks.map(([start, end], index) => (
           <WeekReport key={start} week={index + 1} monthKey={prefix}
-            period={`${start}–${end} ${shortMonths.format(monthStart)} ${reportYear}`}
+            period={`${start}–${end} ${shortMonths.format(monthStart)} ${year}`}
             days={monthDays.filter(day => {
               const dayOfMonth = Number(day.date.slice(-2));
               return dayOfMonth >= start && dayOfMonth <= end;
@@ -144,7 +174,7 @@ function WeekReport({ week, monthKey, period, days }) {
                 <tr key={`${match.freezeDate}-${match.symbol}`}>
                   <th scope="row">{match.symbol}</th>
                   <td>{formatDate(match.freezeDate)}</td>
-                  <td>{formatDate(match.next_date)}</td>
+                  <td>{match.next_date ? formatDate(match.next_date) : "—"}</td>
                   <td className="num">{formatMove(match.next_open_pct)}</td>
                   <td className="num">{formatMove(match.next_close_pct)}</td>
                 </tr>
