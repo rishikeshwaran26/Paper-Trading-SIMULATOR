@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { api } from "../api.js";
 import { ErrorBanner, Loading } from "../components/Status.jsx";
 import { useApi } from "../useApi.js";
@@ -12,6 +13,12 @@ const declineRate = new Intl.NumberFormat("en-IN", { style: "percent", maximumFr
 const countFormat = new Intl.NumberFormat("en-IN");
 const months = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
 const shortMonths = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" });
+const marketCaps = [
+  { label: "All", value: "all" },
+  { label: "Large", value: "Large Cap" },
+  { label: "Mid", value: "Mid Cap" },
+  { label: "Small", value: "Small Cap" },
+];
 const openingAnalyses = [
   { id: "second-analysis", title: "2nd analysis" },
   { id: "third-analysis", title: "3rd analysis", upperLimit: 10 },
@@ -31,9 +38,20 @@ function summarizeDeclines(matches) {
   return { rateClass, rateLabel, missing: matches.length - comparable.length };
 }
 
+function filterMatches(days, qualifies) {
+  return days.map(day => {
+    const matches = day.matches.filter(qualifies);
+    return { ...day, matches, count: day.available ? matches.length : null };
+  });
+}
+
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
-  const days = data?.days ?? [];
+  const [marketCap, setMarketCap] = useState("all");
+  const allDays = data?.days ?? [];
+  const days = marketCap === "all" ? allDays
+    : filterMatches(allDays, match => match.market_cap === marketCap);
+  const unclassified = allDays.flatMap(day => day.matches).filter(match => !match.market_cap).length;
   const missingOpen = days.flatMap(day => day.matches).filter(match => !Number.isFinite(match.next_open_pct)).length;
   const status = <>
     {loading && <Loading label="Reading historical trading sessions…" />}
@@ -43,17 +61,32 @@ export default function CoreReportPage() {
 
   return (
     <section aria-label="Core analyses">
+      <div className="card core-cap-filter">
+        <div>
+          <strong id="core-market-cap">Market cap</strong>
+          <div className="muted">AMFI category on the freeze date.
+            {data?.market_cap_available && unclassified > 0 &&
+              ` ${countFormat.format(unclassified)} unclassified matches are included only under All.`}
+            {data && !data.market_cap_available && " Historical AMFI data is unavailable."}
+          </div>
+        </div>
+        <div className="seg" role="group" aria-labelledby="core-market-cap">
+          {marketCaps.map(({ label, value }) => (
+            <button key={value} type="button" className={marketCap === value ? "on" : ""}
+              aria-pressed={marketCap === value} onClick={() => setMarketCap(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="report-sections">
         <AnalysisReport id="first-analysis" title="1st analysis" days={days} initiallyOpen>
           {status}
         </AnalysisReport>
         {openingAnalyses.map(({ id, title, upperLimit }) => {
-          const filteredDays = days.map(day => {
-            const matches = day.matches.filter(match => upperLimit === undefined
-              ? match.opens_above_five_pct === true
-              : Number.isInteger(match.open_gap_ceiling) && match.open_gap_ceiling <= upperLimit);
-            return { ...day, matches, count: day.available ? matches.length : null };
-          });
+          const filteredDays = filterMatches(days, match => upperLimit === undefined
+            ? match.opens_above_five_pct === true
+            : Number.isInteger(match.open_gap_ceiling) && match.open_gap_ceiling <= upperLimit);
           return (
             <AnalysisReport key={id} id={id} title={title} days={filteredDays}>
               <p className="muted">

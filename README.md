@@ -70,6 +70,9 @@ open, using only matches with both prices available.
 was strictly more than 5% above the freeze-day close.
 **3rd–7th analyses** limit those candidates to opening moves above 5%, with
 inclusive upper limits of 10%, 9%, 8%, 7%, and 6%, respectively.
+The Core market-cap filter applies to every analysis and all period totals.
+Large, Mid, and Small use the cached historical AMFI classification on the
+freeze date. All also includes matches without a historical classification.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

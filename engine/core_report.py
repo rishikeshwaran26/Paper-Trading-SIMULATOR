@@ -7,6 +7,7 @@ from functools import lru_cache
 from math import ceil, isfinite
 from pathlib import Path
 
+from engine.amfi_historical import load_amfi_dataset
 from engine.week52 import FROZEN_TOLERANCE
 
 # NSE/CMTR/65587 holidays, excluding October 21's live Muhurat session.
@@ -88,7 +89,19 @@ def first_analysis(root: str) -> dict:
         except (ValueError, OSError):
             continue
         files.append((session, stat.st_mtime_ns, stat.st_size))
-    return _build_report(cache, tuple(sorted(files)))
+    report = _build_report(cache, tuple(sorted(files)))
+    amfi = load_amfi_dataset(str(cache.parent / "amfi_historical.csv"))
+    days = [
+        {
+            **day,
+            "matches": [
+                {**match, "market_cap": amfi.classification(match["symbol"], day["date"])}
+                for match in day["matches"]
+            ],
+        }
+        for day in report["days"]
+    ]
+    return {**report, "days": days, "market_cap_available": bool(amfi.periods)}
 
 
 @lru_cache(maxsize=2)

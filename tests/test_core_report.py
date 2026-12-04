@@ -56,3 +56,32 @@ def test_opening_range_includes_its_upper_limit(tmp_path, limit):
     included = [m["symbol"] for m in matches
                 if m["open_gap_ceiling"] is not None and m["open_gap_ceiling"] <= limit]
     assert included == ["EXACT"]
+
+
+def test_market_cap_uses_freeze_date_and_preserves_unclassified_matches(tmp_path):
+    cache = tmp_path / "bhavcopy_cache"
+    cache.mkdir()
+    header = "SYMBOL,SERIES,PREV_CLOSE,OPEN_PRICE,HIGH_PRICE,LOW_PRICE,CLOSE_PRICE\n"
+    for session in ("2024-06-28", "2024-07-01"):
+        (cache / f"{session}.csv").write_text(header
+            + "CHANGES,EQ,100,105,120,105,120\n"
+            + "NO_AMFI,EQ,100,105,120,105,120\n")
+
+    original = first_analysis(str(tmp_path))
+    assert original["market_cap_available"] is False
+    assert original["total_count"] == 4
+    amfi = tmp_path / "amfi_historical.csv"
+    amfi.write_text("nse_symbol,effective_start,effective_end,classification,amfi_rank\n"
+                    "CHANGES,2024-01-01,2024-06-30,Large Cap,45\n"
+                    "CHANGES,2024-07-01,2024-12-31,Mid Cap,140\n")
+    report = first_analysis(str(tmp_path))
+    assert report["market_cap_available"] is True
+    assert report["total_count"] == original["total_count"]
+    assert report["days"][0]["matches"][0]["next_date"] == "2024-07-01"
+    assert [
+        {m["symbol"]: m["market_cap"] for m in day["matches"]} for day in report["days"]
+    ] == [
+        {"CHANGES": "Large Cap", "NO_AMFI": None},
+        {"CHANGES": "Mid Cap", "NO_AMFI": None},
+    ]
+    assert original["days"][0]["matches"][0]["market_cap"] is None

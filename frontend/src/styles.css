@@ -190,6 +190,8 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .core-report-children { display: grid; gap: 8px; padding: 8px; min-width: 0; }
 .core-report-week > .core-report-children { gap: 12px; }
 .core-report-week .card { min-width: 0; margin-bottom: 0; }
+.core-cap-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.core-cap-filter .seg { margin-bottom: 0; }
 .core-report-group > summary .muted { font-size: 13px; }
 .core-report-count {
   padding: 2px 8px;
