@@ -69,6 +69,7 @@ export default function App() {
           <Route path="/patterns" element={<PatternLibraryPage />} />
           <Route path="/report" element={<ReportPage />} />
           <Route path="/analysis/top-gainers" element={<TopGainersPage />} />
+          <Route path="/core" element={<div className="page"><h1>Core</h1></div>} />
         </Routes>
       </Layout>
     </BrowserRouter>
