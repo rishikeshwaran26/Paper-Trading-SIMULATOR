@@ -51,7 +51,8 @@ Analysis tables use theme-aware row colors, and Gap Hunter highlights its primar
 **Core** has its own navigation tab at `/core`. Its **Report** link opens
 `/core/report`, titled **1st analysis**. It lists January 2025 daily and
 weekly counts of NSE EQ upper-circuit candidates from the local cache. The four
-sections cover January 1–7, 8–14, 15–21 and 22–31. The high
+sections cover January 1–7, 8–14, 15–21 and 22–31. Open them individually under
+**Weekly Analysis → 2025 → January**. The high
 and close must each be within 0.15 percentage points of +20% versus the previous
 close, with the close within 0.15 points of the high. This is a daily-price
 estimate of candidates, not a confirmation of exchange limits or lock duration.

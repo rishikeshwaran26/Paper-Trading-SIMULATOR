@@ -21,13 +21,28 @@ export default function CoreReportPage() {
       {loading && <Loading label="Reading January trading sessions…" />}
       <ErrorBanner error={error} onRetry={reload} />
       {data && <>
-        {januaryWeeks.map(([start, end], index) => (
-          <WeekReport key={start} week={index + 1} start={start} end={end}
-            days={data.days.filter(({ date }) => {
-              const day = Number(date.slice(-2));
-              return day >= start && day <= end;
-            })} />
-        ))}
+        <details className="core-report-group" open>
+          <summary>Weekly Analysis</summary>
+          <div className="core-report-children">
+            <details className="core-report-group" open>
+              <summary>2025</summary>
+              <div className="core-report-children">
+                <details className="core-report-group" open>
+                  <summary>January <span className="muted">4 weekly reports</span></summary>
+                  <div className="core-report-children">
+                    {januaryWeeks.map(([start, end], index) => (
+                      <WeekReport key={start} week={index + 1} start={start} end={end}
+                        days={data.days.filter(({ date }) => {
+                          const day = Number(date.slice(-2));
+                          return day >= start && day <= end;
+                        })} />
+                    ))}
+                  </div>
+                </details>
+              </div>
+            </details>
+          </div>
+        </details>
         <p className="muted">
           The daily high and close must both be within {data.tolerance} percentage points of +{data.target_pct}%,
           and the close must be within that same tolerance of the high. Cached bhavcopy prices identify
@@ -48,8 +63,13 @@ function WeekReport({ week, start, end, days }) {
   const nextHeading = `${heading}-next-session`;
 
   return (
-    <section aria-labelledby={heading}>
-      <h3 id={heading}>Week {week} of January <span className="muted">· {start}–{end} Jan 2025</span></h3>
+    <details className="core-report-group core-report-week">
+      <summary id={heading}>
+        <span>Week {week} Analysis</span>
+        <span className="muted">{start}–{end} Jan 2025</span>
+        <span className="core-report-count">{covered > 0 ? `${matches.length} matches` : "Data unavailable"}</span>
+      </summary>
+      <div className="core-report-children">
         <div className="card top-gainers-results">
           <div className="top-gainers-summary">
             {covered > 0 && <strong>{unique} unique symbols · {matches.length} stock-day matches</strong>}
@@ -106,6 +126,7 @@ function WeekReport({ week, start, end, days }) {
           </p>
         </section>
       )}
-    </section>
+      </div>
+    </details>
   );
 }

@@ -157,6 +157,47 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .report-section-content .card { box-shadow: none; padding-left: 0; padding-right: 0; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; }
 .report-section-content .report-sources { padding-top: 18px; }
 .report-section-content .report-source { border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.core-report-group {
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.core-report-group > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  list-style: none;
+  font-weight: 700;
+}
+.core-report-group > summary::-webkit-details-marker { display: none; }
+.core-report-group > summary:hover,
+.core-report-group[open] > summary { background: var(--panel-2); }
+.core-report-group > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-inline-start: auto;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.core-report-group[open] > summary::after { transform: rotate(45deg); }
+.core-report-children { display: grid; gap: 8px; padding: 8px; min-width: 0; }
+.core-report-week > .core-report-children { gap: 12px; }
+.core-report-week .card { min-width: 0; margin-bottom: 0; }
+.core-report-group > summary .muted { font-size: 13px; }
+.core-report-count {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
 @media (max-width: 640px) { .report-range { grid-template-columns: 1fr; } }
 /* Opacity only, deliberately no transform. A transformed ancestor becomes the
    containing block for any `position: fixed` descendant, so the little
