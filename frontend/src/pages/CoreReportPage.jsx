@@ -9,7 +9,9 @@ const signedPercent = new Intl.NumberFormat("en-IN", {
 });
 const formatMove = value => value == null ? "—" : signedPercent.format(value / 100);
 const declineRate = new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 2 });
-const januaryWeeks = [[1, 7], [8, 14], [15, 21], [22, 31]];
+const months = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
+const shortMonths = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" });
+const reportYear = 2025;
 
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
@@ -17,8 +19,8 @@ export default function CoreReportPage() {
   return (
     <section aria-labelledby="first-analysis">
       <h2 id="first-analysis">1st analysis</h2>
-      <p className="muted">20% upper-circuit candidates · 1–31 January 2025 · NSE EQ</p>
-      {loading && <Loading label="Reading January trading sessions…" />}
+      <p className="muted">20% upper-circuit candidates · January–December 2025 · NSE EQ</p>
+      {loading && <Loading label="Reading 2025 trading sessions…" />}
       <ErrorBanner error={error} onRetry={reload} />
       {data && <>
         <details className="core-report-group" open>
@@ -27,18 +29,9 @@ export default function CoreReportPage() {
             <details className="core-report-group" open>
               <summary>2025</summary>
               <div className="core-report-children">
-                <details className="core-report-group" open>
-                  <summary>January <span className="muted">4 weekly reports</span></summary>
-                  <div className="core-report-children">
-                    {januaryWeeks.map(([start, end], index) => (
-                      <WeekReport key={start} week={index + 1} start={start} end={end}
-                        days={data.days.filter(({ date }) => {
-                          const day = Number(date.slice(-2));
-                          return day >= start && day <= end;
-                        })} />
-                    ))}
-                  </div>
-                </details>
+                {Array.from({ length: 12 }, (_, month) => (
+                  <MonthReport key={month} month={month} days={data.days} />
+                ))}
               </div>
             </details>
           </div>
@@ -53,21 +46,49 @@ export default function CoreReportPage() {
   );
 }
 
-function WeekReport({ week, start, end, days }) {
+function MonthReport({ month, days }) {
+  const monthStart = new Date(Date.UTC(reportYear, month, 1));
+  const prefix = monthStart.toISOString().slice(0, 7);
+  const monthDays = days.filter(day => day.date.startsWith(prefix));
+  const lastDay = new Date(Date.UTC(reportYear, month + 1, 0)).getUTCDate();
+  const weeks = [[1, 7], [8, 14], [15, 21], [22, lastDay]];
+
+  return (
+    <details className="core-report-group" open={month === 0}>
+      <summary>{months.format(monthStart)} <span className="muted">4 weekly reports</span></summary>
+      <div className="core-report-children">
+        {weeks.map(([start, end], index) => (
+          <WeekReport key={start} week={index + 1} monthKey={prefix}
+            period={`${start}–${end} ${shortMonths.format(monthStart)} ${reportYear}`}
+            days={monthDays.filter(day => {
+              const dayOfMonth = Number(day.date.slice(-2));
+              return dayOfMonth >= start && dayOfMonth <= end;
+            })} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function WeekReport({ week, monthKey, period, days }) {
   const covered = days.filter(day => day.available).length;
   const matches = days.flatMap(day => day.matches.map(match => ({ ...match, freezeDate: day.date })));
   const unique = new Set(matches.map(match => match.symbol)).size;
   const comparable = matches.filter(match => Number.isFinite(match.next_open_pct) && Number.isFinite(match.next_close_pct));
   const declined = comparable.filter(match => match.next_close_pct < match.next_open_pct).length;
-  const heading = `january-week-${week}`;
+  const rate = comparable.length ? declined / comparable.length : null;
+  const rateClass = rate === null || rate === 0.5 ? "muted" : rate < 0.5 ? "neg" : "pos";
+  const rateLabel = rate === null ? "Rate unavailable" : `${declined} of ${comparable.length} (${declineRate.format(rate)})`;
+  const heading = `week-${monthKey}-${week}`;
   const nextHeading = `${heading}-next-session`;
 
   return (
     <details className="core-report-group core-report-week">
       <summary id={heading}>
         <span>Week {week} Analysis</span>
-        <span className="muted">{start}–{end} Jan 2025</span>
+        <span className="muted">{period}</span>
         <span className="core-report-count">{covered > 0 ? `${matches.length} matches` : "Data unavailable"}</span>
+        <strong className={rateClass} title="Closed below next-session open">{rateLabel}</strong>
       </summary>
       <div className="core-report-children">
         <div className="card top-gainers-results">
@@ -94,9 +115,7 @@ function WeekReport({ week, start, end, days }) {
           <div className="top-gainers-summary">
             <strong id={nextHeading}>Next trading day by stock</strong>
             <span className="muted">
-              Closed below open: {comparable.length
-                ? <strong>{declined} of {comparable.length} ({declineRate.format(declined / comparable.length)})</strong>
-                : "Unavailable"}
+              Closed below open: <strong className={rateClass}>{rateLabel}</strong>
               {matches.length > comparable.length && ` · ${matches.length - comparable.length} missing open or close`}
             </span>
           </div>

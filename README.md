@@ -48,11 +48,14 @@ all cached history. The minimum valid session count starts at five and is
 adjustable. Coverage is relative to usable local sessions in the selected period.
 Analysis tables use theme-aware row colors, and Gap Hunter highlights its primary ranking score.
 
-**Core** has its own navigation tab at `/core`. Its **Report** link opens
-`/core/report`, titled **1st analysis**. It lists January 2025 daily and
-weekly counts of NSE EQ upper-circuit candidates from the local cache. The four
-sections cover January 1–7, 8–14, 15–21 and 22–31. Open them individually under
-**Weekly Analysis → 2025 → January**. The high
+**Core** opens `/core/report` directly. **1st analysis** lists daily and weekly
+counts of NSE EQ upper-circuit candidates for all of 2025 from the local cache.
+Under **Weekly Analysis → 2025**, each month is split into four reports:
+days 1–7, 8–14, 15–21 and 22 through month end. A week's header shows the
+close-below-open rate in red below 50%, green above 50%, and neutral at 50%.
+The session calendar follows the [NSE 2025 capital market holiday circular](https://nsearchives.nseindia.com/content/circulars/CMTR65587.pdf)
+and includes the [February 1 budget session](https://nsearchives.nseindia.com/content/circulars/CMTR65729.pdf).
+The high
 and close must each be within 0.15 percentage points of +20% versus the previous
 close, with the close within 0.15 points of the high. This is a daily-price
 estimate of candidates, not a confirmation of exchange limits or lock duration.

@@ -1,16 +1,24 @@
-"""January 2025 upper-circuit candidates from cached NSE data."""
+"""2025 upper-circuit candidates from cached NSE data."""
 
 import csv
-from datetime import date
+from datetime import date, timedelta
 from math import isfinite
 from pathlib import Path
 
 from engine.week52 import FROZEN_TOLERANCE
 
-JANUARY = tuple(date(2025, 1, day) for day in range(1, 32))
-SESSIONS = tuple(day.isoformat() for day in JANUARY if day.weekday() < 5)
-# The local NSE cache includes the Saturday budget session after January 31.
-NEXT_SESSIONS = (*SESSIONS[1:], "2025-02-01")
+# NSE/CMTR/65587 holidays, excluding October 21's live Muhurat session.
+HOLIDAYS_2025 = {
+    "2025-02-26", "2025-03-14", "2025-03-31", "2025-04-10", "2025-04-14",
+    "2025-04-18", "2025-05-01", "2025-08-15", "2025-08-27", "2025-10-02",
+    "2025-10-22", "2025-11-05", "2025-12-25",
+}
+BUDGET_SESSION = date(2025, 2, 1)  # NSE/CMTR/65729
+CALENDAR_2025 = tuple(date(2025, 1, 1) + timedelta(days=i) for i in range(365))
+SESSIONS = tuple(day.isoformat() for day in CALENDAR_2025
+                 if (day.weekday() < 5 and day.isoformat() not in HOLIDAYS_2025)
+                 or day == BUDGET_SESSION)
+NEXT_SESSIONS = (*SESSIONS[1:], "2026-01-01")
 TARGET_PCT = 20
 NEXT_PRICE_FIELDS = {
     "next_open_pct": "OPEN_PRICE",
