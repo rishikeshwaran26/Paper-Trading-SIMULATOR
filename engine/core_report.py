@@ -2,6 +2,7 @@
 
 import csv
 from datetime import date, timedelta
+from decimal import Decimal
 from functools import lru_cache
 from math import isfinite
 from pathlib import Path
@@ -26,6 +27,7 @@ NEXT_PRICE_FIELDS = {
     "next_low_pct": "LOW_PRICE",
     "next_close_pct": "CLOSE_PRICE",
 }
+OPEN_GAP_MULTIPLIER = Decimal("1.05")
 
 
 def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: bool) -> dict:
@@ -57,6 +59,10 @@ def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: boo
                             continue
                         if isfinite(price) and low <= price <= high:
                             ranges[symbol][field] = (price - baseline) / baseline * 100
+                            if field == "next_open_pct":
+                                ranges[symbol]["opens_above_five_pct"] = (
+                                    Decimal(str(price)) > Decimal(str(baseline)) * OPEN_GAP_MULTIPLIER
+                                )
     except (OSError, UnicodeError, csv.Error):
         return {}
     return ranges
@@ -124,6 +130,7 @@ def _build_report(cache: Path, files: tuple) -> dict:
                        if next_day else {})
         for symbol, match in matches.items():
             match.update(dict.fromkeys(NEXT_PRICE_FIELDS))
+            match["opens_above_five_pct"] = None
             match["next_date"] = next_day
             match.update(next_ranges.get(symbol, {}))
         unique_symbols.update(matches)

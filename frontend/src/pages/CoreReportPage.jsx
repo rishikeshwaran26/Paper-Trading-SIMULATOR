@@ -25,37 +25,32 @@ function summarizeDeclines(matches) {
 
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
-  const daysByYear = new Map();
-  for (const day of data?.days ?? []) {
-    const year = Number(day.date.slice(0, 4));
-    if (!daysByYear.has(year)) daysByYear.set(year, []);
-    daysByYear.get(year).push(day);
-  }
-  const years = [...daysByYear.keys()].sort((a, b) => b - a);
-  const matches = data?.days.flatMap(day => day.matches) ?? [];
-  const { rateClass, rateLabel } = summarizeDeclines(matches);
+  const days = data?.days ?? [];
+  const gapDays = days.map(day => {
+    const matches = day.matches.filter(match => match.opens_above_five_pct === true);
+    return { ...day, matches, count: day.available ? matches.length : null };
+  });
+  const missingOpen = days.flatMap(day => day.matches).filter(match => !Number.isFinite(match.next_open_pct)).length;
 
   return (
-    <section aria-labelledby="first-analysis">
-      <details className="core-report-group" open>
-        <summary id="first-analysis">
-          <span>1st analysis</span>
-          {years.length > 0 && <>
-            <span className="core-report-count">{countFormat.format(matches.length)} matches</span>
-            <strong className={rateClass} title="Overall total closed below next-session open">{rateLabel}</strong>
-          </>}
-        </summary>
-        <div className="core-report-children">
+    <section aria-label="Core analyses">
+      <div className="report-sections">
+        <AnalysisReport id="first-analysis" title="1st analysis" days={days} initiallyOpen>
           {loading && <Loading label="Reading historical trading sessions…" />}
           <ErrorBanner error={error} onRetry={reload} />
-          {data && !years.length && <p className="muted">No cached NSE sessions available.</p>}
-          {years.map(year => (
-            <YearReport key={year} year={year} days={daysByYear.get(year)}
-              initiallyOpen={year === (daysByYear.has(2025) ? 2025 : years[0])} />
-          ))}
-        </div>
-      </details>
-      {years.length > 0 && <>
+          {data && !days.length && <p className="muted">No cached NSE sessions available.</p>}
+        </AnalysisReport>
+        <AnalysisReport id="second-analysis" title="2nd analysis" days={gapDays}>
+          <p className="muted">
+            20% freeze candidates that opened above +5% on the next session, measured from the freeze-day close.
+            {missingOpen > 0 && ` ${countFormat.format(missingOpen)} candidates lacked an eligible opening price.`}
+          </p>
+          {loading && <Loading label="Reading historical trading sessions…" />}
+          <ErrorBanner error={error} onRetry={reload} />
+          {data && !days.length && <p className="muted">No cached NSE sessions available.</p>}
+        </AnalysisReport>
+      </div>
+      {days.length > 0 && <>
         <p className="muted">
           The daily high and close must both be within {data.tolerance} percentage points of +{data.target_pct}%,
           and the close must be within that same tolerance of the high. Cached bhavcopy prices identify
@@ -70,7 +65,38 @@ export default function CoreReportPage() {
   );
 }
 
-function YearReport({ year, days, initiallyOpen }) {
+function AnalysisReport({ id, title, days, initiallyOpen = false, children }) {
+  const daysByYear = new Map();
+  for (const day of days) {
+    const year = Number(day.date.slice(0, 4));
+    if (!daysByYear.has(year)) daysByYear.set(year, []);
+    daysByYear.get(year).push(day);
+  }
+  const years = [...daysByYear.keys()].sort((a, b) => b - a);
+  const matches = days.flatMap(day => day.matches);
+  const { rateClass, rateLabel } = summarizeDeclines(matches);
+
+  return (
+    <details className="core-report-group" open={initiallyOpen}>
+      <summary id={id}>
+        <span>{title}</span>
+        {years.length > 0 && <>
+          <span className="core-report-count">{countFormat.format(matches.length)} matches</span>
+          <strong className={rateClass} title="Overall total closed below next-session open">{rateLabel}</strong>
+        </>}
+      </summary>
+      <div className="core-report-children">
+        {children}
+        {years.map(year => (
+          <YearReport key={year} analysisId={id} year={year} days={daysByYear.get(year)}
+            initiallyOpen={year === (daysByYear.has(2025) ? 2025 : years[0])} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function YearReport({ analysisId, year, days, initiallyOpen }) {
   const matches = days.flatMap(day => day.matches);
   const { rateClass, rateLabel } = summarizeDeclines(matches);
   const availableMonths = [...new Set(days.map(day => Number(day.date.slice(5, 7)) - 1))];
@@ -84,14 +110,14 @@ function YearReport({ year, days, initiallyOpen }) {
       </summary>
       <div className="core-report-children">
         {availableMonths.map(month => (
-          <MonthReport key={month} year={year} month={month} days={days} />
+          <MonthReport key={month} analysisId={analysisId} year={year} month={month} days={days} />
         ))}
       </div>
     </details>
   );
 }
 
-function MonthReport({ year, month, days }) {
+function MonthReport({ analysisId, year, month, days }) {
   const monthStart = new Date(Date.UTC(year, month, 1));
   const prefix = monthStart.toISOString().slice(0, 7);
   const monthDays = days.filter(day => day.date.startsWith(prefix));
@@ -110,7 +136,7 @@ function MonthReport({ year, month, days }) {
       </summary>
       <div className="core-report-children">
         {weeks.map(([start, end], index) => (
-          <WeekReport key={start} week={index + 1} monthKey={prefix}
+          <WeekReport key={start} week={index + 1} monthKey={`${analysisId}-${prefix}`}
             period={`${start}–${end} ${shortMonths.format(monthStart)} ${year}`}
             days={monthDays.filter(day => {
               const dayOfMonth = Number(day.date.slice(-2));
