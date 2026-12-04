@@ -56,6 +56,8 @@ close, with the close within 0.15 points of the high. This is a daily-price
 estimate of candidates, not a confirmation of exchange limits or lock duration.
 Each match shows the next trading session’s open and close as percentage changes
 from its freeze-day close. Missing next-session prices appear as dashes.
+The table summarizes the count and percentage closing below the next-session
+open, using only matches with both prices available.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

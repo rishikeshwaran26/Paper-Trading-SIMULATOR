@@ -8,11 +8,14 @@ const signedPercent = new Intl.NumberFormat("en-IN", {
   style: "percent", signDisplay: "exceptZero", minimumFractionDigits: 2, maximumFractionDigits: 2,
 });
 const formatMove = value => value == null ? "—" : signedPercent.format(value / 100);
+const declineRate = new Intl.NumberFormat("en-IN", { style: "percent", maximumFractionDigits: 2 });
 
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
   const covered = data?.days.filter(day => day.available).length ?? 0;
   const matches = data?.days.flatMap(day => day.matches.map(match => ({ ...match, freezeDate: day.date }))) ?? [];
+  const comparable = matches.filter(match => Number.isFinite(match.next_open_pct) && Number.isFinite(match.next_close_pct));
+  const declined = comparable.filter(match => match.next_close_pct < match.next_open_pct).length;
 
   return (
     <section aria-labelledby="first-analysis">
@@ -48,7 +51,15 @@ export default function CoreReportPage() {
       )}
       {matches.length > 0 && (
         <section className="card top-gainers-results" aria-labelledby="next-session-title">
-          <div className="top-gainers-summary"><strong id="next-session-title">Next trading day by stock</strong></div>
+          <div className="top-gainers-summary">
+            <strong id="next-session-title">Next trading day by stock</strong>
+            <span className="muted">
+              Closed below open: {comparable.length
+                ? <strong>{declined} of {comparable.length} ({declineRate.format(declined / comparable.length)})</strong>
+                : "Unavailable"}
+              {matches.length > comparable.length && ` · ${matches.length - comparable.length} missing open or close`}
+            </span>
+          </div>
           <div className="table-wrap">
             <table className="table">
               <thead><tr>
