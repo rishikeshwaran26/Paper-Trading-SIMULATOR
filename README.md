@@ -75,6 +75,9 @@ and negative opens.
 The Core market-cap filter applies to every analysis and all period totals.
 Large, Mid, and Small use the cached historical AMFI classification on the
 freeze date. All also includes matches without a historical classification.
+The Low toggle adds next-session Low % and changes every decline rate to
+the share that traded strictly below the open. With Low off, the rates use
+the close versus the open.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

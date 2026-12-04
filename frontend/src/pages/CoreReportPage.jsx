@@ -19,6 +19,8 @@ const marketCaps = [
   { label: "Mid", value: "Mid Cap" },
   { label: "Small", value: "Small Cap" },
 ];
+const closeComparison = { field: "next_close_pct", price: "close", label: "Closed below open" };
+const lowComparison = { field: "next_low_pct", price: "low", label: "Traded below open" };
 const openingAnalyses = [
   { id: "second-analysis", title: "2nd analysis", range: "above +5%",
     qualifies: match => match.opens_above_five_pct === true },
@@ -31,9 +33,9 @@ const openingAnalyses = [
     qualifies: match => match.opens_below_five_pct === true },
 ];
 
-function summarizeDeclines(matches) {
-  const comparable = matches.filter(match => Number.isFinite(match.next_open_pct) && Number.isFinite(match.next_close_pct));
-  const declined = comparable.filter(match => match.next_close_pct < match.next_open_pct).length;
+function summarizeDeclines(matches, comparison) {
+  const comparable = matches.filter(match => Number.isFinite(match.next_open_pct) && Number.isFinite(match[comparison.field]));
+  const declined = comparable.filter(match => match[comparison.field] < match.next_open_pct).length;
   const rate = comparable.length ? declined / comparable.length : null;
   const rateClass = rate === null || rate === 0.5 ? "muted" : rate < 0.5 ? "neg" : "pos";
   const rateLabel = rate === null ? "Rate unavailable"
@@ -51,6 +53,8 @@ function filterMatches(days, qualifies) {
 export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
   const [marketCap, setMarketCap] = useState("all");
+  const [showLow, setShowLow] = useState(false);
+  const comparison = showLow ? lowComparison : closeComparison;
   const allDays = data?.days ?? [];
   const days = marketCap === "all" ? allDays
     : filterMatches(allDays, match => match.market_cap === marketCap);
@@ -73,17 +77,26 @@ export default function CoreReportPage() {
             {data && !data.market_cap_available && " Historical AMFI data is unavailable."}
           </div>
         </div>
-        <div className="seg" role="group" aria-labelledby="core-market-cap">
-          {marketCaps.map(({ label, value }) => (
-            <button key={value} type="button" className={marketCap === value ? "on" : ""}
-              aria-pressed={marketCap === value} onClick={() => setMarketCap(value)}>
-              {label}
+        <div className="core-report-controls">
+          <div className="seg" role="group" aria-labelledby="core-market-cap">
+            {marketCaps.map(({ label, value }) => (
+              <button key={value} type="button" className={marketCap === value ? "on" : ""}
+                aria-pressed={marketCap === value} onClick={() => setMarketCap(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="seg">
+            <button type="button" className={showLow ? "on" : ""} aria-pressed={showLow}
+              aria-label="Compare next-session low to open" onClick={() => setShowLow(value => !value)}>
+              Low: {showLow ? "On" : "Off"}
             </button>
-          ))}
+          </div>
+          <span className="muted" aria-live="polite">{comparison.label}</span>
         </div>
       </div>
       <div className="report-sections">
-        <AnalysisReport id="first-analysis" title="1st analysis" days={days} initiallyOpen>
+        <AnalysisReport id="first-analysis" title="1st analysis" days={days} comparison={comparison} initiallyOpen>
           {status}
         </AnalysisReport>
         {openingAnalyses.map(({ id, title, upperLimit, qualifies, range }) => {
@@ -91,7 +104,7 @@ export default function CoreReportPage() {
             match => Number.isInteger(match.open_gap_ceiling) && match.open_gap_ceiling <= upperLimit
           ));
           return (
-            <AnalysisReport key={id} id={id} title={title} days={filteredDays}>
+            <AnalysisReport key={id} id={id} title={title} days={filteredDays} comparison={comparison}>
               <p className="muted">
                 20% freeze candidates that opened {range ?? `above +5% and up to +${upperLimit}%`} on the next session,
                 measured from the freeze-day close.
@@ -117,7 +130,7 @@ export default function CoreReportPage() {
   );
 }
 
-function AnalysisReport({ id, title, days, initiallyOpen = false, children }) {
+function AnalysisReport({ id, title, days, comparison, initiallyOpen = false, children }) {
   const daysByYear = new Map();
   for (const day of days) {
     const year = Number(day.date.slice(0, 4));
@@ -126,7 +139,7 @@ function AnalysisReport({ id, title, days, initiallyOpen = false, children }) {
   }
   const years = [...daysByYear.keys()].sort((a, b) => b - a);
   const matches = days.flatMap(day => day.matches);
-  const { rateClass, rateLabel } = summarizeDeclines(matches);
+  const { rateClass, rateLabel } = summarizeDeclines(matches, comparison);
 
   return (
     <details className="core-report-group" open={initiallyOpen}>
@@ -134,13 +147,13 @@ function AnalysisReport({ id, title, days, initiallyOpen = false, children }) {
         <span>{title}</span>
         {years.length > 0 && <>
           <span className="core-report-count">{countFormat.format(matches.length)} matches</span>
-          <strong className={rateClass} title="Overall total closed below next-session open">{rateLabel}</strong>
+          <strong className={rateClass} title={comparison.label}>{rateLabel}</strong>
         </>}
       </summary>
       <div className="core-report-children">
         {children}
         {years.map(year => (
-          <YearReport key={year} analysisId={id} year={year} days={daysByYear.get(year)}
+          <YearReport key={year} analysisId={id} year={year} days={daysByYear.get(year)} comparison={comparison}
             initiallyOpen={year === (daysByYear.has(2025) ? 2025 : years[0])} />
         ))}
       </div>
@@ -148,9 +161,9 @@ function AnalysisReport({ id, title, days, initiallyOpen = false, children }) {
   );
 }
 
-function YearReport({ analysisId, year, days, initiallyOpen }) {
+function YearReport({ analysisId, year, days, comparison, initiallyOpen }) {
   const matches = days.flatMap(day => day.matches);
-  const { rateClass, rateLabel } = summarizeDeclines(matches);
+  const { rateClass, rateLabel } = summarizeDeclines(matches, comparison);
   const availableMonths = [...new Set(days.map(day => Number(day.date.slice(5, 7)) - 1))];
 
   return (
@@ -158,23 +171,23 @@ function YearReport({ analysisId, year, days, initiallyOpen }) {
       <summary>
         <span>{year}</span>
         <span className="core-report-count">{days.some(day => day.available) ? `${matches.length} matches` : "Data unavailable"}</span>
-        <strong className={rateClass} title="Yearly total closed below next-session open">{rateLabel}</strong>
+        <strong className={rateClass} title={comparison.label}>{rateLabel}</strong>
       </summary>
       <div className="core-report-children">
         {availableMonths.map(month => (
-          <MonthReport key={month} analysisId={analysisId} year={year} month={month} days={days} />
+          <MonthReport key={month} analysisId={analysisId} year={year} month={month} days={days} comparison={comparison} />
         ))}
       </div>
     </details>
   );
 }
 
-function MonthReport({ analysisId, year, month, days }) {
+function MonthReport({ analysisId, year, month, days, comparison }) {
   const monthStart = new Date(Date.UTC(year, month, 1));
   const prefix = monthStart.toISOString().slice(0, 7);
   const monthDays = days.filter(day => day.date.startsWith(prefix));
   const matches = monthDays.flatMap(day => day.matches);
-  const { rateClass, rateLabel } = summarizeDeclines(matches);
+  const { rateClass, rateLabel } = summarizeDeclines(matches, comparison);
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const weeks = [[1, 7], [8, 14], [15, 21], [22, lastDay]];
 
@@ -184,11 +197,11 @@ function MonthReport({ analysisId, year, month, days }) {
         <span>{months.format(monthStart)}</span>
         <span className="muted">4 weekly reports</span>
         <span className="core-report-count">{monthDays.some(day => day.available) ? `${matches.length} matches` : "Data unavailable"}</span>
-        <strong className={rateClass} title="Monthly total closed below next-session open">{rateLabel}</strong>
+        <strong className={rateClass} title={comparison.label}>{rateLabel}</strong>
       </summary>
       <div className="core-report-children">
         {weeks.map(([start, end], index) => (
-          <WeekReport key={start} week={index + 1} monthKey={`${analysisId}-${prefix}`}
+          <WeekReport key={start} week={index + 1} monthKey={`${analysisId}-${prefix}`} comparison={comparison}
             period={`${start}–${end} ${shortMonths.format(monthStart)} ${year}`}
             days={monthDays.filter(day => {
               const dayOfMonth = Number(day.date.slice(-2));
@@ -200,11 +213,12 @@ function MonthReport({ analysisId, year, month, days }) {
   );
 }
 
-function WeekReport({ week, monthKey, period, days }) {
+function WeekReport({ week, monthKey, period, days, comparison }) {
   const covered = days.filter(day => day.available).length;
   const matches = days.flatMap(day => day.matches.map(match => ({ ...match, freezeDate: day.date })));
   const unique = new Set(matches.map(match => match.symbol)).size;
-  const { rateClass, rateLabel, missing } = summarizeDeclines(matches);
+  const { rateClass, rateLabel, missing } = summarizeDeclines(matches, comparison);
+  const showLow = comparison === lowComparison;
   const heading = `week-${monthKey}-${week}`;
   const nextHeading = `${heading}-next-session`;
 
@@ -214,7 +228,7 @@ function WeekReport({ week, monthKey, period, days }) {
         <span>Week {week} Analysis</span>
         <span className="muted">{period}</span>
         <span className="core-report-count">{covered > 0 ? `${matches.length} matches` : "Data unavailable"}</span>
-        <strong className={rateClass} title="Closed below next-session open">{rateLabel}</strong>
+        <strong className={rateClass} title={comparison.label}>{rateLabel}</strong>
       </summary>
       <div className="core-report-children">
         <div className="card top-gainers-results">
@@ -241,8 +255,8 @@ function WeekReport({ week, monthKey, period, days }) {
           <div className="top-gainers-summary">
             <strong id={nextHeading}>Next trading day by stock</strong>
             <span className="muted">
-              Closed below open: <strong className={rateClass}>{rateLabel}</strong>
-              {missing > 0 && ` · ${missing} missing open or close`}
+              {comparison.label}: <strong className={rateClass}>{rateLabel}</strong>
+              {missing > 0 && ` · ${missing} missing open or ${comparison.price}`}
             </span>
           </div>
           <div className="table-wrap">
@@ -252,6 +266,7 @@ function WeekReport({ week, monthKey, period, days }) {
                 <th scope="col">Freeze date</th>
                 <th scope="col">Next trading date</th>
                 <th scope="col" className="num">Open %</th>
+                {showLow && <th scope="col" className="num">Low %</th>}
                 <th scope="col" className="num">Close %</th>
               </tr></thead>
               <tbody>{matches.map(match => (
@@ -260,13 +275,14 @@ function WeekReport({ week, monthKey, period, days }) {
                   <td>{formatDate(match.freezeDate)}</td>
                   <td>{match.next_date ? formatDate(match.next_date) : "—"}</td>
                   <td className="num">{formatMove(match.next_open_pct)}</td>
+                  {showLow && <td className="num">{formatMove(match.next_low_pct)}</td>}
                   <td className="num">{formatMove(match.next_close_pct)}</td>
                 </tr>
               ))}</tbody>
             </table>
           </div>
           <p className="muted top-gainers-footnote">
-            Open and close each show the percentage change from the freeze-day close.
+            Displayed prices are percentage changes from the freeze-day close.
             A dash indicates unavailable next-session data.
           </p>
         </section>
