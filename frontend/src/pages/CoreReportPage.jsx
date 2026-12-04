@@ -13,8 +13,12 @@ const countFormat = new Intl.NumberFormat("en-IN");
 const months = new Intl.DateTimeFormat("en-IN", { month: "long", timeZone: "UTC" });
 const shortMonths = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" });
 const openingAnalyses = [
-  { id: "second-analysis", title: "2nd analysis", field: "opens_above_five_pct", range: "above +5%" },
-  { id: "third-analysis", title: "3rd analysis", field: "opens_five_to_ten_pct", range: "above +5% and up to +10%" },
+  { id: "second-analysis", title: "2nd analysis" },
+  { id: "third-analysis", title: "3rd analysis", upperLimit: 10 },
+  { id: "fourth-analysis", title: "4th analysis", upperLimit: 9 },
+  { id: "fifth-analysis", title: "5th analysis", upperLimit: 8 },
+  { id: "sixth-analysis", title: "6th analysis", upperLimit: 7 },
+  { id: "seventh-analysis", title: "7th analysis", upperLimit: 6 },
 ];
 
 function summarizeDeclines(matches) {
@@ -43,15 +47,19 @@ export default function CoreReportPage() {
         <AnalysisReport id="first-analysis" title="1st analysis" days={days} initiallyOpen>
           {status}
         </AnalysisReport>
-        {openingAnalyses.map(({ id, title, field, range }) => {
+        {openingAnalyses.map(({ id, title, upperLimit }) => {
           const filteredDays = days.map(day => {
-            const matches = day.matches.filter(match => match[field] === true);
+            const matches = day.matches.filter(match => upperLimit === undefined
+              ? match.opens_above_five_pct === true
+              : Number.isInteger(match.open_gap_ceiling) && match.open_gap_ceiling <= upperLimit);
             return { ...day, matches, count: day.available ? matches.length : null };
           });
           return (
             <AnalysisReport key={id} id={id} title={title} days={filteredDays}>
               <p className="muted">
-                20% freeze candidates that opened {range} on the next session, measured from the freeze-day close.
+                20% freeze candidates that opened above +5%
+                {upperLimit !== undefined && ` and up to +${upperLimit}%`} on the next session,
+                measured from the freeze-day close.
                 {missingOpen > 0 && ` ${countFormat.format(missingOpen)} candidates lacked an eligible opening price.`}
               </p>
               {status}

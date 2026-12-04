@@ -4,7 +4,7 @@ import csv
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import lru_cache
-from math import isfinite
+from math import ceil, isfinite
 from pathlib import Path
 
 from engine.week52 import FROZEN_TOLERANCE
@@ -67,6 +67,10 @@ def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: boo
                                 ranges[symbol]["opens_five_to_ten_pct"] = (
                                     above_five and opening <= freeze_close * OPEN_GAP_CEILING
                                 )
+                                if ranges[symbol]["opens_five_to_ten_pct"]:
+                                    ranges[symbol]["open_gap_ceiling"] = ceil(
+                                        (opening - freeze_close) * 100 / freeze_close
+                                    )
     except (OSError, UnicodeError, csv.Error):
         return {}
     return ranges
@@ -136,6 +140,7 @@ def _build_report(cache: Path, files: tuple) -> dict:
             match.update(dict.fromkeys(NEXT_PRICE_FIELDS))
             match["opens_above_five_pct"] = None
             match["opens_five_to_ten_pct"] = None
+            match["open_gap_ceiling"] = None
             match["next_date"] = next_day
             match.update(next_ranges.get(symbol, {}))
         unique_symbols.update(matches)

@@ -1,3 +1,5 @@
+import pytest
+
 from engine.core_report import first_analysis
 
 
@@ -33,3 +35,24 @@ def test_opening_analyses_apply_exact_five_and_ten_percent_boundaries(tmp_path):
     assert matches["ABOVE"]["next_date"] == "2024-01-08"
     assert matches["ABOVE"]["next_close_pct"] < matches["ABOVE"]["next_open_pct"]
     assert matches["NO_CLOSE"]["next_close_pct"] is None
+
+
+@pytest.mark.parametrize("limit", range(6, 11))
+def test_opening_range_includes_its_upper_limit(tmp_path, limit):
+    cache = tmp_path / "bhavcopy_cache"
+    cache.mkdir()
+    header = "SYMBOL,SERIES,PREV_CLOSE,OPEN_PRICE,HIGH_PRICE,LOW_PRICE,CLOSE_PRICE\n"
+    (cache / "2024-01-05.csv").write_text(header
+        + "EXACT,EQ,100,105,120,105,120\n"
+        + "ABOVE,EQ,100,105,120,105,120\n")
+    opening_cents = 120 * (100 + limit)
+    exact = f"{opening_cents // 100}.{opening_cents % 100:02}"
+    above = f"{(opening_cents + 1) // 100}.{(opening_cents + 1) % 100:02}"
+    (cache / "2024-01-08.csv").write_text(header
+        + f"EXACT,EQ,120,{exact},140,122,130\n"
+        + f"ABOVE,EQ,120,{above},140,122,130\n")
+
+    matches = first_analysis(str(tmp_path))["days"][0]["matches"]
+    included = [m["symbol"] for m in matches
+                if m["open_gap_ceiling"] is not None and m["open_gap_ceiling"] <= limit]
+    assert included == ["EXACT"]
