@@ -76,6 +76,8 @@ def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: boo
                                     ranges[symbol]["open_gap_ceiling"] = ceil(
                                         (opening - freeze_close) * 100 / freeze_close
                                     )
+                                    if opening < ten_pct_open:
+                                        ranges[symbol]["main_gap_band"] = ranges[symbol]["open_gap_ceiling"]
     except (OSError, UnicodeError, csv.Error):
         return {}
     return ranges
@@ -160,6 +162,7 @@ def _build_report(cache: Path, files: tuple) -> dict:
             match["opens_above_ten_pct"] = None
             match["opens_five_to_ten_pct"] = None
             match["open_gap_ceiling"] = None
+            match["main_gap_band"] = None
             match["next_date"] = next_day
             match.update(next_ranges.get(symbol, {}))
         unique_symbols.update(matches)

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api.js";
 import { ErrorBanner, Loading } from "../components/Status.jsx";
 import { useApi } from "../useApi.js";
+import { rankGapBands } from "../coreGapBands.js";
 
 const dates = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const formatDate = value => dates.format(new Date(value));
@@ -187,6 +188,8 @@ export default function CoreReportPage() {
             </AnalysisReport>
           );
         })}
+        <MainAnalysis days={days} ready={!!data && (minutes === 0 || !!intraday.data?.archive_available)}
+          minutes={minutes} />
       </div>
       {days.length > 0 && <>
         <p className="muted">
@@ -200,6 +203,62 @@ export default function CoreReportPage() {
         </p>
       </>}
     </section>
+  );
+}
+
+function MainAnalysis({ days, ready, minutes }) {
+  const [year, setYear] = useState("all");
+  const years = [...new Set(days.map(day => day.date.slice(0, 4)))].sort().reverse();
+  const bands = rankGapBands(days, year);
+  const measured = bands.reduce((sum, band) => sum + band.measured, 0);
+  const down = bands.reduce((sum, band) => sum + band.down, 0);
+  const rateText = (n, total) => total ? declineRate.format(n / total) : "—";
+  return (
+    <details className="core-report-group">
+      <summary id="main-analysis">
+        <span>Main Analysis</span>
+        {ready && measured > 0 && <span className="core-report-count">
+          {down} of {measured} closed below open ({rateText(down, measured)})
+        </span>}
+      </summary>
+      <div className="core-report-children">
+        <section className="card top-gainers-results" aria-label="Opening gap bands">
+          <div className="top-gainers-summary">
+            <strong>Next-session close below open · {minutes ? `first ${minutes} min` : "entire day"}</strong>
+            <label className="core-report-timeframe">Freeze year
+              <select value={year} onChange={event => setYear(event.target.value)}>
+                <option value="all">All years</option>
+                {years.map(value => <option key={value}>{value}</option>)}
+              </select>
+            </label>
+          </div>
+          {ready ? <div className="table-wrap">
+            <table className="table">
+              <thead><tr>
+                <th scope="col">Opening gap</th><th scope="col" className="num">Matches</th>
+                <th scope="col" className="num">Usable closes</th><th scope="col" className="num">Closed below open</th>
+                <th scope="col" className="num">Decline rate</th>
+              </tr></thead>
+              <tbody>{bands.map(({ upper, matches, measured, down, rate }) => (
+                <tr key={upper}>
+                  <th scope="row">&gt;{upper - 1}% to {upper === 10 ? "<" : "≤"}{upper}%</th>
+                  <td className="num">{matches}</td><td className="num">{measured}</td>
+                  <td className="num">{down}</td>
+                  <td className={`num ${rate == null || rate === 0.5 ? "muted" : rate > 0.5 ? "pos" : "neg"}`}>
+                    {rateText(down, measured)}
+                  </td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div> : <p className="muted top-gainers-footnote">Awaiting usable price data for this time frame.</p>}
+          <p className="muted top-gainers-footnote">
+            Gaps are measured from the freeze-day close. Each stock-day counts once.
+            Bands are ordered by the share of usable closes below the opening price.
+            This measure always uses the close, including when Low is on.
+          </p>
+        </section>
+      </div>
+    </details>
   );
 }
 

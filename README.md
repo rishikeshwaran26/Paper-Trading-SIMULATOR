@@ -74,10 +74,18 @@ inclusive upper limits of 10%, 9%, 8%, 7%, and 6%, respectively.
 and negative opens.
 **9th analysis** keeps next-session opens strictly above +10% versus the
 freeze-day close.
+**Main Analysis** (10th) ranks five separate one-percentage-point opening-gap
+bands within the strict range above 5% and below 10%. Exact internal boundaries
+belong to the lower band (for example, 6% belongs to the first band). Each row
+shows stock-day matches, usable closes, closes strictly below the open, and
+their share of usable closes. Ties are ordered by usable sample count and then
+by opening gap. Choose a freeze year or all years. Market cap and time frame
+apply. This directional study always uses the close. A 1% or 2% short target
+requires a separate measurement.
 The Core market-cap filter applies to every analysis and all period totals.
 Large, Mid, and Small use the cached historical AMFI classification on the
 freeze date. All also includes matches without a historical classification.
-The Low toggle adds next-session Low % and changes every decline rate to
+For analyses 1–9, the Low toggle adds next-session Low % and changes the decline rates to
 the share that traded strictly below the open. With Low off, the rates use
 the close versus the open.
 With Low on, **Minimum drop %** defaults to Any. A positive threshold counts
