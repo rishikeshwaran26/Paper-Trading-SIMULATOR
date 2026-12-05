@@ -1129,6 +1129,14 @@ def core_first_analysis():
     return jsonify(first_analysis(current_app.config.get("DATA_ROOT", "data")))
 
 
+@bp.get("/core/report/opening-windows")
+@require_auth
+def core_opening_windows():
+    from engine.core_intraday import opening_windows
+
+    return jsonify(opening_windows(current_app.config.get("DATA_ROOT", "data")))
+
+
 @bp.get("/analysis/gap-hunter")
 @require_auth
 def analysis_gap_hunter():

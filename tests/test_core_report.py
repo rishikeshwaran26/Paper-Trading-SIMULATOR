@@ -1,5 +1,8 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
+from engine.core_intraday import _scan, opening_windows, window_moves
 from engine.core_report import first_analysis
 
 
@@ -95,3 +98,41 @@ def test_market_cap_uses_freeze_date_and_preserves_unclassified_matches(tmp_path
         {"CHANGES": "Mid Cap", "NO_AMFI": None},
     ]
     assert original["days"][0]["matches"][0]["market_cap"] is None
+
+
+def test_opening_windows_use_last_included_close_and_running_low():
+    bars = [(i * 60, 106, 110, 103, 108) for i in range(61)]
+    bars[29] = (29 * 60, 106, 110, 101, 105)
+    bars[30] = (30 * 60, 106, 110, 98, 109)
+    bars[59] = (59 * 60, 106, 110, 102, 104)
+    bars[60] = (60 * 60, 106, 110, 90, 91)
+    actual = window_moves(bars, 106, 100)
+    assert actual["30"] == {"close": 5, "low": 1}
+    assert actual["60"] == {"close": 4, "low": -2}
+    assert "60" not in window_moves(bars[:30] + bars[31:], 106, 100)
+    assert window_moves(bars, 53, 100) == {}
+
+
+def test_opening_window_scan_joins_shards_and_skips_missing_sessions(tmp_path):
+    import duckdb
+
+    start = datetime(2025, 1, 3, 3, 45, tzinfo=timezone.utc)
+    files = [tmp_path / "part1.parquet", tmp_path / "part2.parquet"]
+    with duckdb.connect() as db:
+        db.execute("CREATE TABLE bars(symbol VARCHAR, timestamp TIMESTAMPTZ, open DOUBLE, high DOUBLE, low DOUBLE, close DOUBLE)")
+        for file, minutes in zip(files, (range(-1, 20), range(20, 31))):
+            db.execute("DELETE FROM bars")
+            db.executemany("INSERT INTO bars VALUES (?, ?, ?, ?, ?, ?)", [
+                ("A", start + timedelta(minutes=i), 106, 110, 102 if 0 <= i < 30 else 80, 105)
+                for i in minutes
+            ])
+            db.execute("COPY bars TO ? (FORMAT PARQUET)", [str(file)])
+    wanted = {
+        ("A", int(start.timestamp())): ("2025-01-03", 106, 100),
+        ("MISSING", int(start.timestamp())): ("2025-01-03", 106, 100),
+    }
+    actual = _scan(files, wanted)
+    assert set(actual) == {"A|2025-01-03"}
+    assert actual["A|2025-01-03"]["30"] == {"close": 5, "low": 2}
+    assert "60" not in actual["A|2025-01-03"]
+    assert opening_windows(str(tmp_path)) == {"archive_available": False, "windows": {}}

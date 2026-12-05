@@ -80,6 +80,13 @@ freeze date. All also includes matches without a historical classification.
 The Low toggle adds next-session Low % and changes every decline rate to
 the share that traded strictly below the open. With Low off, the rates use
 the close versus the open.
+The Core time frame defaults to **Entire day**. Shorter windows start at
+09:15 IST and use the final included minute candle's close and the lowest low
+in the window. Only complete, consecutive windows whose first open agrees
+with the daily bhavcopy open are used. The daily open and all candidate
+filters stay the same, and windows without verified minute data are excluded
+from the rate. The app computes all windows from the local archive in one pass
+and caches the result until its inputs change.
 
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart

@@ -21,6 +21,15 @@ const marketCaps = [
 ];
 const closeComparison = { field: "next_close_pct", price: "close", label: "Closed below open" };
 const lowComparison = { field: "next_low_pct", price: "low", label: "Traded below open" };
+const timeFrames = [
+  [0, "Entire day"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"],
+  [120, "2 hours"], [180, "3 hours"], [240, "4 hours"], [300, "5 hours"], [360, "6 hours"],
+];
+
+function cutoffTime(minutes) {
+  const end = 9 * 60 + 15 + minutes;
+  return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+}
 const openingAnalyses = [
   { id: "second-analysis", title: "2nd analysis", range: "above +5%",
     qualifies: match => match.opens_above_five_pct === true },
@@ -56,12 +65,25 @@ export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
   const [marketCap, setMarketCap] = useState("all");
   const [showLow, setShowLow] = useState(false);
+  const [minutes, setMinutes] = useState(0);
+  const [requestedWindows, setRequestedWindows] = useState(false);
+  const intraday = useApi(() => requestedWindows ? api.coreOpeningWindows() : Promise.resolve(null), [requestedWindows]);
   const comparison = showLow ? lowComparison : closeComparison;
   const allDays = data?.days ?? [];
-  const days = marketCap === "all" ? allDays
+  const cappedDays = marketCap === "all" ? allDays
     : filterMatches(allDays, match => match.market_cap === marketCap);
+  const days = minutes === 0 ? cappedDays : cappedDays.map(day => ({
+    ...day,
+    matches: day.matches.map(match => {
+      const window = intraday.data?.windows[`${match.symbol}|${match.next_date}`]?.[minutes];
+      return { ...match, next_close_pct: window?.close ?? null, next_low_pct: window?.low ?? null };
+    }),
+  }));
   const unclassified = allDays.flatMap(day => day.matches).filter(match => !match.market_cap).length;
   const missingOpen = days.flatMap(day => day.matches).filter(match => !Number.isFinite(match.next_open_pct)).length;
+  const matchesInScope = days.flatMap(day => day.matches);
+  const windowCoverage = matchesInScope.filter(match => Number.isFinite(match.next_close_pct)).length;
+  const waitingForWindows = minutes > 0 && !intraday.data && !intraday.error;
   const status = <>
     {loading && <Loading label="Reading historical trading sessions…" />}
     <ErrorBanner error={error} onRetry={reload} />
@@ -94,8 +116,27 @@ export default function CoreReportPage() {
               Low: {showLow ? "On" : "Off"}
             </button>
           </div>
+          <label className="core-report-timeframe">
+            Time frame
+            <select value={minutes} onChange={event => {
+              const selected = Number(event.target.value);
+              setMinutes(selected);
+              if (selected > 0) setRequestedWindows(true);
+            }}>
+              {timeFrames.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
           <span className="muted" aria-live="polite">{comparison.label}</span>
         </div>
+        {minutes > 0 && <div className="core-report-window-status">
+          <span className="muted">09:15–{cutoffTime(minutes)} IST
+            {intraday.data?.archive_available &&
+              ` · ${countFormat.format(windowCoverage)} of ${countFormat.format(matchesInScope.length)} matches with verified window data`}
+          </span>
+          {waitingForWindows && <Loading label="Reading local minute candles…" />}
+          <ErrorBanner error={intraday.error} onRetry={intraday.reload} />
+          {intraday.data && !intraday.data.archive_available && <p className="muted">The local minute archive is incomplete.</p>}
+        </div>}
       </div>
       <div className="report-sections">
         <AnalysisReport id="first-analysis" title="1st analysis" days={days} comparison={comparison} initiallyOpen>
