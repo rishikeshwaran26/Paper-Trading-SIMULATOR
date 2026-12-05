@@ -74,9 +74,11 @@ inclusive upper limits of 10%, 9%, 8%, 7%, and 6%, respectively.
 and negative opens.
 **9th analysis** keeps next-session opens strictly above +10% versus the
 freeze-day close.
-**Main Analysis** (10th) ranks five separate one-percentage-point opening-gap
-bands within the strict range above 5% and below 10%. Exact internal boundaries
-belong to the lower band (for example, 6% belongs to the first band). Each row
+**Main Analysis** (10th) ranks all 190 pairs of whole-percentage opening-gap
+limits from 1% through 20%. Both limits are strict. For example, an exact 6%
+gap qualifies for the 5–7% range and is excluded from 5–6% and 6–7%.
+Ranges overlap. The overall count uses the full 1–20% range once. The first
+ten rows are visible by default and the table can expand to show all 190. Each row
 shows stock-day matches, usable closes, closes strictly below the open, and
 their share of usable closes. Ties are ordered by usable sample count and then
 by opening gap. Choose a freeze year or all years. Market cap and time frame

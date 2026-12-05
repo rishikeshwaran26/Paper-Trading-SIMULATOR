@@ -208,17 +208,18 @@ export default function CoreReportPage() {
 
 function MainAnalysis({ days, ready, minutes }) {
   const [year, setYear] = useState("all");
+  const [showAll, setShowAll] = useState(false);
   const years = [...new Set(days.map(day => day.date.slice(0, 4)))].sort().reverse();
   const bands = rankGapBands(days, year);
-  const measured = bands.reduce((sum, band) => sum + band.measured, 0);
-  const down = bands.reduce((sum, band) => sum + band.down, 0);
+  const { measured, down } = bands.find(band => band.lower === 1 && band.upper === 20);
+  const visibleBands = showAll ? bands : bands.slice(0, 10);
   const rateText = (n, total) => total ? declineRate.format(n / total) : "—";
   return (
     <details className="core-report-group">
       <summary id="main-analysis">
         <span>Main Analysis</span>
         {ready && measured > 0 && <span className="core-report-count">
-          {down} of {measured} closed below open ({rateText(down, measured)})
+          1–20% overall · {down} of {measured} closed below open ({rateText(down, measured)})
         </span>}
       </summary>
       <div className="core-report-children">
@@ -239,9 +240,9 @@ function MainAnalysis({ days, ready, minutes }) {
                 <th scope="col" className="num">Usable closes</th><th scope="col" className="num">Closed below open</th>
                 <th scope="col" className="num">Decline rate</th>
               </tr></thead>
-              <tbody>{bands.map(({ upper, matches, measured, down, rate }) => (
-                <tr key={upper}>
-                  <th scope="row">&gt;{upper - 1}% to {upper === 10 ? "<" : "≤"}{upper}%</th>
+              <tbody>{visibleBands.map(({ lower, upper, matches, measured, down, rate }) => (
+                <tr key={`${lower}-${upper}`}>
+                  <th scope="row">&gt;{lower}% to &lt;{upper}%</th>
                   <td className="num">{matches}</td><td className="num">{measured}</td>
                   <td className="num">{down}</td>
                   <td className={`num ${rate == null || rate === 0.5 ? "muted" : rate > 0.5 ? "pos" : "neg"}`}>
@@ -251,9 +252,15 @@ function MainAnalysis({ days, ready, minutes }) {
               ))}</tbody>
             </table>
           </div> : <p className="muted top-gainers-footnote">Awaiting usable price data for this time frame.</p>}
+          {ready && <div className="top-gainers-summary">
+            <span className="muted">{visibleBands.length} of {bands.length} ranges · highest decline rate first</span>
+            <button type="button" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>
+              {showAll ? "Show top 10" : `Show all ${bands.length} ranges`}
+            </button>
+          </div>}
           <p className="muted top-gainers-footnote">
-            Gaps are measured from the freeze-day close. Each stock-day counts once.
-            Bands are ordered by the share of usable closes below the opening price.
+            Gaps are measured from the freeze-day close. Each range excludes its exact endpoints.
+            A stock-day can qualify for several ranges and counts once in the overall result.
             This measure always uses the close, including when Low is on.
           </p>
         </section>

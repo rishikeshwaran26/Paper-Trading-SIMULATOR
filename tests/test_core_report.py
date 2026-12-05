@@ -48,8 +48,9 @@ def test_opening_analyses_apply_exact_five_and_ten_percent_boundaries(tmp_path):
     assert matches["ABOVE"]["next_date"] == "2024-01-08"
     assert matches["ABOVE"]["next_close_pct"] < matches["ABOVE"]["next_open_pct"]
     assert matches["NO_CLOSE"]["next_close_pct"] is None
-    assert {symbol: match["main_gap_band"] for symbol, match in matches.items()
-            if match["main_gap_band"] is not None} == {"ABOVE": 6, "NO_CLOSE": 6}
+    assert matches["EXACT"]["main_open_gap_pct"] == 5
+    assert matches["AT_TEN"]["main_open_gap_pct"] == 10
+    assert matches["MISSING"]["main_open_gap_pct"] is None
 
 
 @pytest.mark.parametrize("limit", range(6, 11))
@@ -71,10 +72,9 @@ def test_opening_range_includes_its_upper_limit(tmp_path, limit):
     included = [m["symbol"] for m in matches
                 if m["open_gap_ceiling"] is not None and m["open_gap_ceiling"] <= limit]
     assert included == ["EXACT"]
-    assert {m["symbol"]: m["main_gap_band"] for m in matches} == {
-        "EXACT": limit if limit < 10 else None,
-        "ABOVE": limit + 1 if limit < 10 else None,
-    }
+    gaps = {m["symbol"]: m["main_open_gap_pct"] for m in matches}
+    assert gaps["EXACT"] == limit
+    assert limit < gaps["ABOVE"] < limit + 1
 
 
 def test_market_cap_uses_freeze_date_and_preserves_unclassified_matches(tmp_path):

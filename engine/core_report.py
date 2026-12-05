@@ -63,6 +63,10 @@ def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: boo
                             ranges[symbol][field] = (price - baseline) / baseline * 100
                             if field == "next_open_pct":
                                 opening, freeze_close = Decimal(str(price)), Decimal(str(baseline))
+                                # Calculate from decimal prices so exact whole-percent gaps
+                                # compare equally to the table's integer endpoints.
+                                gap_pct = (opening - freeze_close) * 100 / freeze_close
+                                ranges[symbol]["main_open_gap_pct"] = float(gap_pct)
                                 five_pct_open = freeze_close * OPEN_GAP_MULTIPLIER
                                 ten_pct_open = freeze_close * OPEN_GAP_CEILING
                                 above_five = opening > five_pct_open
@@ -73,11 +77,7 @@ def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: boo
                                     above_five and opening <= ten_pct_open
                                 )
                                 if ranges[symbol]["opens_five_to_ten_pct"]:
-                                    ranges[symbol]["open_gap_ceiling"] = ceil(
-                                        (opening - freeze_close) * 100 / freeze_close
-                                    )
-                                    if opening < ten_pct_open:
-                                        ranges[symbol]["main_gap_band"] = ranges[symbol]["open_gap_ceiling"]
+                                    ranges[symbol]["open_gap_ceiling"] = ceil(gap_pct)
     except (OSError, UnicodeError, csv.Error):
         return {}
     return ranges
@@ -162,7 +162,7 @@ def _build_report(cache: Path, files: tuple) -> dict:
             match["opens_above_ten_pct"] = None
             match["opens_five_to_ten_pct"] = None
             match["open_gap_ceiling"] = None
-            match["main_gap_band"] = None
+            match["main_open_gap_pct"] = None
             match["next_date"] = next_day
             match.update(next_ranges.get(symbol, {}))
         unique_symbols.update(matches)
