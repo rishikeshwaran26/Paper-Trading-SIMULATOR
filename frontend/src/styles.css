@@ -190,6 +190,17 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .core-report-children { display: grid; gap: 8px; padding: 8px; min-width: 0; }
 .core-report-week > .core-report-children { gap: 12px; }
 .core-report-week .card { min-width: 0; margin-bottom: 0; }
+.time-analysis { padding: 16px; gap: 14px; }
+.time-analysis .card { min-width: 0; margin: 0; }
+.time-analysis-title { margin: 0; padding: 14px 16px; font-size: 1rem; }
+.time-analysis .time-analysis-table { min-width: 100%; }
+.time-analysis-table td:first-child { font-weight: 600; }
+.time-analysis-context, .time-analysis-coverage { margin: 0; }
+.time-analysis-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 16px; }
+.time-analysis-controls label { display: grid; gap: 4px; margin: 0; max-width: 100%; }
+.time-analysis-controls select { max-width: 100%; }
+.time-analysis-controls input { width: 6rem; }
+.time-analysis-ranking { display: grid; gap: 12px; min-width: 0; }
 .core-cap-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .core-cap-filter .seg { margin-bottom: 0; }
 .core-report-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { ErrorBanner, Loading } from "../components/Status.jsx";
 import { useApi } from "../useApi.js";
 import { rankGapBands } from "../coreGapBands.js";
+import TimeAnalysis from "../components/TimeAnalysis.jsx";
 
 const dates = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
 const formatDate = value => dates.format(new Date(value));
@@ -190,6 +191,7 @@ export default function CoreReportPage() {
         })}
         <MainAnalysis days={days} ready={!!data && (minutes === 0 || !!intraday.data?.archive_available)}
           minutes={minutes} />
+        <TimeAnalysis cap={marketCap} />
       </div>
       {days.length > 0 && <>
         <p className="muted">

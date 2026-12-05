@@ -102,6 +102,15 @@ filters stay the same, and windows without verified minute data are excluded
 from the rate. The app computes all windows from the local archive in one pass
 and caches the result until its inputs change.
 
+**Core → Time Analysis** opens below Main Analysis. It defaults to the original
+5%–10% opening gap. Select the broader 1%–20% or the 1%–2% gap, change
+the market cap, or compare sessions through 2025 with 2026. The tables show
+average and median drops, 1% and 2% touches, cumulative dips and minute closes,
+and the ranked intraday windows. Choose **All starts** to browse all 70,500
+windows or select a specific entry minute. Each ranking shows counts and rates
+against the same verified stock-days. The analysis loads on first expansion,
+and verified candles are cached locally until the daily, minute or AMFI inputs change.
+
 **Minute-by-minute timing study (December 2026).** Of 3,803 freeze candidates
 with a next-session opening gap strictly between 1% and 20%, 1,553 had a full
 set of 375 valid one-minute candles and an opening price matching bhavcopy.

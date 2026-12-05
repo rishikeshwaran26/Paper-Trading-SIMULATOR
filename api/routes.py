@@ -1137,6 +1137,20 @@ def core_opening_windows():
     return jsonify(opening_windows(current_app.config.get("DATA_ROOT", "data")))
 
 
+@bp.get("/core/report/time-analysis")
+@require_auth
+def core_time_analysis():
+    from engine.core_time_analysis import time_analysis
+
+    try:
+        result = time_analysis(current_app.config.get("DATA_ROOT", "data"),
+                               request.args.get("gap", "5-10"), request.args.get("cap", "all"),
+                               request.args.get("period", "all"))
+    except ValueError as exc:
+        raise ApiError(400, "InvalidTimeAnalysis", str(exc)) from exc
+    return jsonify(result)
+
+
 @bp.get("/analysis/gap-hunter")
 @require_auth
 def analysis_gap_hunter():

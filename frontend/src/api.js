@@ -67,6 +67,7 @@ const enc = encodeURIComponent;
 export const api = {
   reportCoverage: () => request("/report/coverage"),
   coreFirstAnalysis: () => request("/core/report/first-analysis"),
+  coreTimeAnalysis: params => request("/core/report/time-analysis?" + new URLSearchParams(params)),
   coreOpeningWindows: () => request("/core/report/opening-windows"),
   topGainers: params => request("/analysis/top-gainers?" + new URLSearchParams(params)),
   gapHunter: params => request("/analysis/gap-hunter?" + new URLSearchParams(params)),
