@@ -64,11 +64,13 @@ def _next_session_ranges(path: Path, matches: dict, *, check_previous_close: boo
                             if field == "next_open_pct":
                                 opening, freeze_close = Decimal(str(price)), Decimal(str(baseline))
                                 five_pct_open = freeze_close * OPEN_GAP_MULTIPLIER
+                                ten_pct_open = freeze_close * OPEN_GAP_CEILING
                                 above_five = opening > five_pct_open
                                 ranges[symbol]["opens_above_five_pct"] = above_five
                                 ranges[symbol]["opens_below_five_pct"] = opening < five_pct_open
+                                ranges[symbol]["opens_above_ten_pct"] = opening > ten_pct_open
                                 ranges[symbol]["opens_five_to_ten_pct"] = (
-                                    above_five and opening <= freeze_close * OPEN_GAP_CEILING
+                                    above_five and opening <= ten_pct_open
                                 )
                                 if ranges[symbol]["opens_five_to_ten_pct"]:
                                     ranges[symbol]["open_gap_ceiling"] = ceil(
@@ -155,6 +157,7 @@ def _build_report(cache: Path, files: tuple) -> dict:
             match.update(dict.fromkeys(NEXT_PRICE_FIELDS))
             match["opens_above_five_pct"] = None
             match["opens_below_five_pct"] = None
+            match["opens_above_ten_pct"] = None
             match["opens_five_to_ten_pct"] = None
             match["open_gap_ceiling"] = None
             match["next_date"] = next_day

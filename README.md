@@ -72,6 +72,8 @@ was strictly more than 5% above the freeze-day close.
 inclusive upper limits of 10%, 9%, 8%, 7%, and 6%, respectively.
 **8th analysis** keeps next-session opens strictly below +5%, including flat
 and negative opens.
+**9th analysis** keeps next-session opens strictly above +10% versus the
+freeze-day close.
 The Core market-cap filter applies to every analysis and all period totals.
 Large, Mid, and Small use the cached historical AMFI classification on the
 freeze date. All also includes matches without a historical classification.

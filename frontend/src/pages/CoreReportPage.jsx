@@ -31,6 +31,8 @@ const openingAnalyses = [
   { id: "seventh-analysis", title: "7th analysis", upperLimit: 6 },
   { id: "eighth-analysis", title: "8th analysis", range: "below +5%",
     qualifies: match => match.opens_below_five_pct === true },
+  { id: "ninth-analysis", title: "9th analysis", range: "above +10%",
+    qualifies: match => match.opens_above_ten_pct === true },
 ];
 
 function summarizeDeclines(matches, comparison) {

@@ -39,6 +39,9 @@ def test_opening_analyses_apply_exact_five_and_ten_percent_boundaries(tmp_path):
     }
     assert matches["EXACT"]["opens_below_five_pct"] is False
     assert matches["MISSING"]["opens_below_five_pct"] is None
+    assert {symbol for symbol, match in matches.items() if match["opens_above_ten_pct"]} == {"OVER_TEN"}
+    assert matches["AT_TEN"]["opens_above_ten_pct"] is False
+    assert matches["MISSING"]["opens_above_ten_pct"] is None
     assert matches["ABOVE"]["next_date"] == "2024-01-08"
     assert matches["ABOVE"]["next_close_pct"] < matches["ABOVE"]["next_open_pct"]
     assert matches["NO_CLOSE"]["next_close_pct"] is None
