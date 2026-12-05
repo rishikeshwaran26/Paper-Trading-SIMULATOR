@@ -102,6 +102,19 @@ filters stay the same, and windows without verified minute data are excluded
 from the rate. The app computes all windows from the local archive in one pass
 and caches the result until its inputs change.
 
+**Minute-by-minute timing study (December 2026).** Of 3,803 freeze candidates
+with a next-session opening gap strictly between 1% and 20%, 1,553 had a full
+set of 375 valid one-minute candles and an opening price matching bhavcopy.
+These sessions ran from January 3, 2022 through November 13, 2026. Keeping the
+same stock-days at each cutoff, 1,259 (81.07%) recorded a low below the session
+open in the first minute, while 576 (37.09%) finished that minute below it.
+The highest closing-below-open share was at 15:30 IST, with 810 of 1,553
+(52.16%). The pre-2026 peak at 15:21 recorded 560 of 1,046 before 2026 and
+246 of 507 during 2026. The comparison uses recorded minute prices, including
+zero-volume bars. A dip measures direction only. The local timing study export
+in `data/main_analysis_time_windows.csv` contains all 70,500 minute-aligned
+windows and distinguishes the original 09:15 open from each window's own open.
+
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart
 shows percentage change on a common scale within the panel. Select a bar to
