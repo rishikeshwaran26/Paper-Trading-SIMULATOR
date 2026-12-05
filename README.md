@@ -115,6 +115,21 @@ zero-volume bars. A dip measures direction only. The local timing study export
 in `data/main_analysis_time_windows.csv` contains all 70,500 minute-aligned
 windows and distinguishes the original 09:15 open from each window's own open.
 
+For the original opening gap strictly between 5% and 10%, 570 of 1,471
+qualifying stock-days had verified full-session candles. The table measures
+the fall from the 09:15 open to the lowest recorded price within each window.
+Each average includes all 570 stock-days, with zero assigned when the open
+was the lowest price. Target counts measure recorded touches.
+
+| Minutes from open | Average drop | Median drop | Reached 1% | Reached 2% |
+|---:|---:|---:|---:|---:|
+| 1 | 1.75% | 1.43% | 340 | 223 |
+| 2 | 2.11% | 1.85% | 379 | 269 |
+| 3 | 2.38% | 2.14% | 396 | 295 |
+| 5 | 2.70% | 2.41% | 411 | 318 |
+| 10 | 3.10% | 2.80% | 430 | 346 |
+| 15 | 3.36% | 2.97% | 438 | 359 |
+
 **Dashboard → Market Movers:** three interactive column charts show the top five
 NSE stocks for the current year, month, and latest cached session. Each chart
 shows percentage change on a common scale within the panel. Select a bar to
