@@ -22,7 +22,8 @@ const marketCaps = [
 const closeComparison = { field: "next_close_pct", price: "close", label: "Closed below open" };
 const lowComparison = { field: "next_low_pct", price: "low", label: "Traded below open" };
 const timeFrames = [
-  [0, "Entire day"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"],
+  [0, "Entire day"], [1, "1 minute"], [2, "2 minutes"], [5, "5 minutes"],
+  [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"],
   [120, "2 hours"], [180, "3 hours"], [240, "4 hours"], [300, "5 hours"], [360, "6 hours"],
 ];
 

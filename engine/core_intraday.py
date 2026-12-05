@@ -12,7 +12,7 @@ from filelock import FileLock
 from engine.core_report import first_analysis
 from engine.gap_evaluation import folder, save
 
-WINDOWS = (15, 30, 60, 120, 180, 240, 300, 360)
+WINDOWS = (1, 2, 5, 10, 15, 30, 60, 120, 180, 240, 300, 360)
 OPEN_UTC_SECONDS = 13_500  # 09:15 IST, or 03:45 UTC
 EPOCH = date(1970, 1, 1)
 

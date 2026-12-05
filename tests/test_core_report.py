@@ -113,6 +113,15 @@ def test_opening_windows_use_last_included_close_and_running_low():
     assert window_moves(bars, 53, 100) == {}
 
 
+@pytest.mark.parametrize("minutes", [1, 2, 5, 10])
+def test_short_opening_window_excludes_the_cutoff_candle(minutes):
+    bars = [(i * 60, 106, 110, 103, 108) for i in range(minutes)]
+    bars[-1] = ((minutes - 1) * 60, 106, 110, 101, 104)
+    bars.append((minutes * 60, 106, 110, 80, 85))
+    assert window_moves(bars, 106, 100)[str(minutes)] == {"close": 4, "low": 1}
+    assert str(minutes) not in window_moves(bars[:minutes - 1], 106, 100)
+
+
 def test_opening_window_scan_joins_shards_and_skips_missing_sessions(tmp_path):
     import duckdb
 
