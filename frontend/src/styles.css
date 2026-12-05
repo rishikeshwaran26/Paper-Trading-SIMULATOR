@@ -195,6 +195,8 @@ button:focus-visible, a:focus-visible { outline-offset: 3px; }
 .core-report-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .core-report-timeframe { display: flex; align-items: center; gap: 8px; margin: 0; }
 .core-report-timeframe select { width: auto; min-width: 110px; }
+.core-report-minimum-drop { display: flex; align-items: center; gap: 8px; margin: 0; }
+.core-report-minimum-drop input { width: 88px; }
 .core-report-window-status { flex-basis: 100%; }
 .core-report-group > summary .muted { font-size: 13px; }
 .core-report-count {

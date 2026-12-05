@@ -80,6 +80,9 @@ freeze date. All also includes matches without a historical classification.
 The Low toggle adds next-session Low % and changes every decline rate to
 the share that traded strictly below the open. With Low off, the rates use
 the close versus the open.
+With Low on, **Minimum drop %** defaults to Any. A positive threshold counts
+lows at least that percentage below the next-session open. It uses the selected
+time frame and keeps all matches with both prices in the rate denominator.
 The Core time frame defaults to **Entire day**. Shorter windows start at
 09:15 IST and use the final included minute candle's close and the lowest low
 in the window. Only complete, consecutive windows whose first open agrees

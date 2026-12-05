@@ -46,8 +46,16 @@ const openingAnalyses = [
 
 function summarizeDeclines(matches, comparison) {
   const comparable = matches.filter(match => Number.isFinite(match.next_open_pct) && Number.isFinite(match[comparison.field]));
-  const declined = comparable.filter(match => match[comparison.field] < match.next_open_pct).length;
-  const rate = comparable.length ? declined / comparable.length : null;
+  const declined = comparable.filter(match => {
+    const drop = match.next_open_pct - match[comparison.field];
+    if (drop <= 0) return false;
+    if (!comparison.minimumDrop) return true;
+    // Prices are shown relative to the freeze-day close. Rebase the drop to
+    // the next-session open before comparing with the user's threshold.
+    const dropFromOpen = drop / (100 + match.next_open_pct) * 100;
+    return dropFromOpen >= comparison.minimumDrop - 1e-10;
+  }).length;
+  const rate = comparable.length && !comparison.invalid ? declined / comparable.length : null;
   const rateClass = rate === null || rate === 0.5 ? "muted" : rate < 0.5 ? "neg" : "pos";
   const rateLabel = rate === null ? "Rate unavailable"
     : `${countFormat.format(declined)} of ${countFormat.format(comparable.length)} (${declineRate.format(rate)})`;
@@ -65,10 +73,20 @@ export default function CoreReportPage() {
   const { data, loading, error, reload } = useApi(api.coreFirstAnalysis);
   const [marketCap, setMarketCap] = useState("all");
   const [showLow, setShowLow] = useState(false);
+  const [minimumDropInput, setMinimumDropInput] = useState("");
   const [minutes, setMinutes] = useState(0);
   const [requestedWindows, setRequestedWindows] = useState(false);
   const intraday = useApi(() => requestedWindows ? api.coreOpeningWindows() : Promise.resolve(null), [requestedWindows]);
-  const comparison = showLow ? lowComparison : closeComparison;
+  const minimumDrop = Number(minimumDropInput);
+  const invalidMinimum = !Number.isFinite(minimumDrop) || minimumDrop < 0 || minimumDrop > 100;
+  const comparison = showLow ? {
+    ...lowComparison,
+    minimumDrop,
+    invalid: invalidMinimum,
+    label: !invalidMinimum && minimumDrop > 0
+      ? `Low at least ${minimumDrop}% below open`
+      : lowComparison.label,
+  } : closeComparison;
   const allDays = data?.days ?? [];
   const cappedDays = marketCap === "all" ? allDays
     : filterMatches(allDays, match => match.market_cap === marketCap);
@@ -116,6 +134,15 @@ export default function CoreReportPage() {
               Low: {showLow ? "On" : "Off"}
             </button>
           </div>
+          {showLow && (
+            <label className="core-report-minimum-drop">
+              Minimum drop %
+              <input type="number" min="0" max="100" step="any" placeholder="Any"
+                aria-invalid={invalidMinimum}
+                aria-describedby={invalidMinimum ? "core-drop-error" : undefined}
+                value={minimumDropInput} onChange={event => setMinimumDropInput(event.target.value)} />
+            </label>
+          )}
           <label className="core-report-timeframe">
             Time frame
             <select value={minutes} onChange={event => {
@@ -128,6 +155,8 @@ export default function CoreReportPage() {
           </label>
           <span className="muted" aria-live="polite">{comparison.label}</span>
         </div>
+        {showLow && invalidMinimum &&
+          <p className="neg core-report-window-status" id="core-drop-error">Enter a percentage from 0 to 100, or leave it blank for Any.</p>}
         {minutes > 0 && <div className="core-report-window-status">
           <span className="muted">09:15–{cutoffTime(minutes)} IST
             {intraday.data?.archive_available &&
@@ -261,7 +290,7 @@ function WeekReport({ week, monthKey, period, days, comparison }) {
   const matches = days.flatMap(day => day.matches.map(match => ({ ...match, freezeDate: day.date })));
   const unique = new Set(matches.map(match => match.symbol)).size;
   const { rateClass, rateLabel, missing } = summarizeDeclines(matches, comparison);
-  const showLow = comparison === lowComparison;
+  const showLow = comparison.field === lowComparison.field;
   const heading = `week-${monthKey}-${week}`;
   const nextHeading = `${heading}-next-session`;
 
